@@ -1,0 +1,33 @@
+#touch{display:none}
+body{overscroll-behavior:none}
+canvas,#touch{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#start{z-index:6;overflow:auto;padding:max(18px,5vw);background:linear-gradient(90deg,#091320f2,transparent 90%)}
+form{margin-block:auto}
+h1{font-size:min(10vw,13vh)}
+#info,header,#labels,#hint{pointer-events:none}
+#info,header,footer{visibility:hidden}
+.playing #info,.playing header,.playing footer{visibility:visible}
+#touch button{color:white;background:#101a2bd9;border:1px solid #ffffff50;box-shadow:0 3px 8px #0003;border-radius:20px;min-width:var(--pad);height:var(--pad);font:800 clamp(10px,1.5vw,14px) Arial;padding:5px;touch-action:none}
+#touch .arrow{font-size:23px}
+#touch .gas{background:#bffc40;color:#122001;height:calc(var(--pad)*1.5)}
+#touch .stop{background:#b32d36}
+#touch .down,#touch button:active{background:#fff;color:#111;transform:scale(.94)}
+#touch .left,#touch .right{position:fixed;bottom:max(15px,env(safe-area-inset-bottom));display:flex;align-items:end;gap:7px}
+#touch .left{left:max(12px,env(safe-area-inset-left))}
+#touch .right{right:max(12px,env(safe-area-inset-right))}
+#touch .stack{display:flex;flex-direction:column;gap:7px}
+#touch .short{height:44px}
+#touch .enter{position:fixed;left:max(12px,env(safe-area-inset-left));top:max(12px,env(safe-area-inset-top));padding:0 13px;color:#c6ff46}
+#touch .auto{position:fixed;left:max(12px,env(safe-area-inset-left));bottom:calc(var(--pad) + max(25px,env(safe-area-inset-bottom) + 10px));width:calc(2 * var(--pad) + 7px)}
+.driving .foot,body:not(.driving) .car{display:none!important}
+@media(any-pointer:coarse),(max-width:900px){
+.playing #touch{display:block;position:relative;z-index:5;--pad:clamp(46px,min(15vw,17vh),76px)}
+footer,header{display:none}
+#info{font-size:11px;top:max(10px,env(safe-area-inset-top));right:max(10px,env(safe-area-inset-right));padding:8px}
+#hint{top:26%;bottom:auto;font-size:12px;padding:8px}
+#start input{width:min(44vw,200px)}
+#start button{padding:16px 10px}
+#start p{font-size:14px}
+}
+@media(max-height:500px){#start{padding:15px 5vw}h1{margin:10px 0}#start p{margin:8px 0}}
+@media(max-width:355px){#touch .left{left:4px}#touch .right{right:4px}#touch .right,#touch .left{gap:3px}#touch button{min-width:42px;padding:2px}}

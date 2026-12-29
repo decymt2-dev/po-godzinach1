@@ -1,0 +1,8 @@
+services:
+  - type: web
+    name: po-godzinach-drift
+    runtime: go
+    plan: free
+    region: frankfurt
+    buildCommand: go build -o parking main.go
+    startCommand: ./parking
