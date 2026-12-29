@@ -9,9 +9,9 @@ function rod(g,c,a,b,r){let d=v(...b).sub(v(...a)),o=cyl(g,c,...v(...a).lerp(v(.
 function face(g,c,...p){let a=[];for(let i=2;i<p.length;i++)a.push(...p[0],...p[i-1],...p[i]);let geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(a,3));geo.computeVertexNormals();return put(g,new T.Mesh(geo,mat(c)))}
 function loft(g,c,rows){let last;for(let [z,w,b,t] of rows){let h=t-b,ring=[[-w*.94,b],[-w*.99,b+h*.2],[-w,b+h*.57],[-w*.99,t-h*.13],[-w*.95,t-h*.04],[-w*.86,t],[-w*.58,t+.016],[0,t+.024],[w*.58,t+.016],[w*.86,t],[w*.95,t-h*.04],[w*.99,t-h*.13],[w,b+h*.57],[w*.99,b+h*.2],[w*.94,b]].map(([x,y])=>[x,y,z]);if(last)for(let i=0;i<ring.length;i++){let j=(i+1)%ring.length;face(g,c,last[i],last[j],ring[j],ring[i])}else face(g,c,...ring);last=ring}face(g,c,...last)}
 const black=0x10151c,silver=0xb9c6d1,glass=0x1b3548,white=0xf5f2df,red=0xe02431
-const names=['Camry XV70 Executive','Auris Touring Sports 2015','Passat B6 Sedan']
+const names=['Camry XV70 Executive','Auris Touring Sports 2015','Passat B6 Sedan','Nissan 350Z']
 function car(i){
-let g=group(scene),a=i===1,b=i===2,L=[2.44,2.29,2.38][i],w=[.92,.88,.91][i],h=[1.43,1.49,1.46][i],c=[0x78442c,0x095cb1,0x14171c][i],rear=a?2.19:1.75,roof=a?1.84:b?.99:.81
+let g=group(scene),a=i===1,b=i===2,sport=i===3,L=[2.44,2.29,2.38,2.155][i],w=[.92,.88,.91,.915][i],h=[1.43,1.49,1.46,1.303][i],c=[0x78442c,0x095cb1,0x14171c,0xe76519][i],rear=sport?1.95:a?2.19:1.75,roof=sport?.51:a?1.84:b?.99:.81
 g.userData.wheels=[]
 loft(g,c,[[-L,.84*w,.21,.78],[-L+.07,.91*w,.18,.82],[-L+.19,.95*w,.16,.855],[-L+.45,.99*w,.16,.904],[-L+.75,w,.16,.94],[-.98,w,.16,.97],[.64,w,.16,1.02],[L-.54,w,.16,1.06],[L-.17,.996*w,.17,1.05],[L-.07,.961*w,.19,1.02],[L,.91*w,.25,.96]])
 // A single cabin shell shares roof and window seams.
@@ -34,15 +34,15 @@ let P=(x,y,z)=>[x*s,y,z]
 rod(g,c,P(.846,.945,-1.23),P(.716,h-.04,-.35),.043)
 rod(g,c,P(.72,h-.04,roof),P(.84,1,rear),a?.068:.092)
 face(g,c,P(.72,h-.05,roof-.23),P(.72,h-.04,roof),P(.843,1,rear+.01),P(.858,1, rear-.39))
-for(let z of a?[.25,1.16]:[.27])rod(g,black,P(.85,.96,z),P(.72,h,z),.053)
+for(let z of sport?[.53]:a?[.25,1.16]:[.27])rod(g,black,P(.85,.96,z),P(.72,h,z),.053)
 rod(g,silver,P(.856,.967,-1.13),P(.86,1.04,rear-.16),.014)
 rod(g,silver,P(w,.285,-1),P(w,.285,1),.018)
 if(a){rod(g,silver,P(.59,h+.055,-.17),P(.59,h+.055,1.7),.022);for(let z of [-.12,.8,1.53])rod(g,black,P(.59,h-.022,z),P(.59,h+.05,z),.024)}
-for(let z of [-1.04,.24,1.04])box(g,black,s*(w+.003),.64,z,.007,.55,.009)
-for(let z of [.08,.9])box(g,silver,s*w,.86,z,.037,.036,.17)
+for(let z of sport?[-1.04,.55]:[-1.04,.24,1.04])box(g,black,s*(w+.003),.64,z,.007,.55,.009)
+for(let z of sport?[.44]:[.08,.9])box(g,silver,s*w,.86,z,.037,.036,.17)
 oval(g,c,s*.964,1.06,-.83,.135,.062,.083)
 box(g,glass,s*.983,1.06,-.751,.19,.085,.02)
-for(let z of [-L+.97,-L+.97+[2.82,2.6,2.71][i]]){
+for(let z of [-L+(sport?.812:.97),-L+(sport?.812:.97)+[2.82,2.6,2.71,2.65][i]]){
 let wheel=group(g,s*(w-.067),.347,z);wheel.rotation.order="YXZ";g.userData.wheels.push(wheel)
 cyl(wheel,black,0,0,0,.35,.204,32).rotation.z=pi/2
 cyl(wheel,0x46525c,s*.107,0,0,.256,.018,32).rotation.z=pi/2
@@ -50,7 +50,11 @@ for(let n=0;n<(a?5:10);n++){let t=n*2*pi/(a?5:10);box(wheel,silver,s*.121,.136*M
 cyl(wheel,black,s*.14,0,0,.061,.018).rotation.z=pi/2
 }
 let f=-L-.009
-if(b){for(let x of [.49,.69])cyl(g,white,s*x,.695,f,.093,.027).rotation.x=pi/2}
+if(sport){
+ face(g,white,P(.39,.55,f),P(.76,.625,f),P(.78,.785,f),P(.59,.747,f))
+ face(g,white,P(.78,.785,f),P(.86,.814,-L+.21),P(.847,.92,-L+.49),P(.65,.756,f))
+ box(g,c,s*.48,1.065,L-.14,.065,.09,.07)
+}else if(b){for(let x of [.49,.69])cyl(g,white,s*x,.695,f,.093,.027).rotation.x=pi/2}
 else face(g,white,P(.16,a?.62:.665,f),P(.77,.78,f),P(.76,.625,f),P(.35,.587,f))
 box(g,black,s*.648,.356,f,.185,.117,.03);box(g,white,s*.65,.36,f-.02,.11,.027,.02)
 box(g,red,s*.554,.828,L,.52,.139,.032)
@@ -80,6 +84,23 @@ for(let side of [-1,1]){
 if(!a)for(let n=0;n<6;n++){
  let f=(n+1)/8
  rod(g,0x334452,[-.555,h-.065+(1.054-h+.065)*f+.022,roof+(rear-roof)*f],[.555,h-.065+(1.054-h+.065)*f+.022,roof+(rear-roof)*f],.003)
+}
+if(sport)box(g,c,0,1.12,L-.14,1.61,.045,.18)
+for(let s of [-1,1]){
+ let P=(x,y,z)=>[x*s,y,z]
+ // Sculpted tail lenses, shoulder crease, sill and rear reflectors
+ let edge=sport?.58:b?.32:a?.44:.235
+ face(g,0x851121,P(edge,.874,L+.037),P(.799,.946,L+.025),P(.821,.82,L+.025),P(.684,.747,L+.028),P(edge+.047,.792,L+.037))
+ rod(g,red,P(edge,.874,L+.041),P(.787,.93,L+.04),.019)
+ rod(g,red,P(.787,.93,L+.04),P(.887,.883,L-.37),.02)
+ rod(g,0x6a1723,P(.771,.76,L+.033),P(edge+.057,.792,L+.041),.011)
+ if(sport)face(g,red,P(.82,.825,L+.025),P(.853,1.043,L-.37),P(.884,.807,L-.15))
+ rod(g,c,P(w,.711,-1.23),P(w,.786,1.23),.018)
+ rod(g,black,P(.805,1.005,-1.19),P(.021,1.036,-1.131),.012)
+ for(let wheel of g.userData.wheels.filter(o=>Math.sign(o.position.x)===s)){
+  cyl(wheel,0x252931,s*.12,0,0,.228,.003,24).rotation.z=pi/2
+  for(let n=0;n<10;n++){let t=n*pi/5;rod(wheel,silver,P(.145,.055*Math.cos(t),.055*Math.sin(t)),P(.135,.236*Math.cos(t+.1),.236*Math.sin(t+.1)),sport?.017:.01)}
+ }
 }
 trim(g,i,L,w,h,c)
 return g}
@@ -122,7 +143,7 @@ function person(id){
  return g
 }
 function trim(g,i,L,w,h,c){
-const metal=0xdce6ea,dark=0x141b24,led=new T.MeshBasicMaterial({color:0xe9fbff}),tail=new T.MeshBasicMaterial({color:0xff3944})
+const metal=0xdce6ea,dark=0x141b24,led=mat(0xb2c9d4),tail=mat(0xc61d22)
 function ring(parent,x,y,z,r,thick,color,side=false){
  let m=put(parent,new T.Mesh(new T.TorusGeometry(r,thick,6,36),mat(color)),x,y,z)
  if(side)m.rotation.y=pi/2
@@ -171,6 +192,6 @@ for(let z of [L+.05,-L-.078]){
  let r=ring(g,0,y,front,.072,.008,metal)
  if(i===2){
   for(let s of [-1,1]){rod(g,metal,[0,y,front],[.032*s,y+.06,front],.007);rod(g,metal,[0,y,front],[.026*s,y-.055,front],.007);rod(g,metal,[.026*s,y-.055,front],[.064*s,y+.022,front],.007)}
- }else{r.scale.x=1.38;ring(g,0,y,front,.055,.006,metal).scale.x=.46;ring(g,0,y+.024,front,.06,.006,metal).scale.y=.38}
+ }else if(i===3){box(g,metal,0,y,front,.17,.036,.012)}else{r.scale.x=1.38;ring(g,0,y,front,.055,.006,metal).scale.x=.46;ring(g,0,y+.024,front,.06,.006,metal).scale.y=.38}
 }
 }

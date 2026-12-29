@@ -1,5 +1,5 @@
 const choice=$('#choice'),board=$('#board'),studio=$('#studio'),pen=board.getContext('2d')
-let selected=new URLSearchParams(location.search).get('map')||'jump',draft=[],historyMap=[],tool=0,working=false
+let selected=new URLSearchParams(location.search).get('map')||'dusk',draft=[],historyMap=[],tool=0,working=false
 const palette=['Pachołek','Bariera ↔','Bariera ↕','Opony','Linia','Okręgi','Rampa','Skocznia','Kontener','Rondo','Start / meta','Bramka','Gumka']
 let orientation=0
 function kind(){return [0,1,2,3,4,5,6+orientation,10+orientation,14+orientation%2,16,17+orientation%2,19+orientation%2,-1][tool]}
@@ -99,7 +99,7 @@ $('form').onsubmit=async e=>{
  $('#nick').blur();$('#join').disabled=true;$('#err').textContent='Wczytuję trasę…'
  try{
   let track=await fetchJSON('maps?id='+encodeURIComponent(choice.value))
-  remember(track.id);installMap(track.items);poll()
+  remember(track.id);setEvening(selected==='dusk');installMap(track.items);poll()
  }catch(e){$('#err').textContent=e.message;$('#join').disabled=false}
 }
 refresh()

@@ -25,6 +25,7 @@ import (
 var files embed.FS
 
 type Input struct {
+	Model                       int
 	Token, Name, K, Action, Map string
 	Yaw                         float64
 }
@@ -40,6 +41,9 @@ type Player struct {
 	lapStart                time.Time
 }
 type Car struct {
+	ID, Model              int
+	Lights, Hazard         bool
+	owner                  int
 	X, Z, A, Vx, Vz, Steer float64
 	Driver                 int
 	Drift                  bool
@@ -56,7 +60,7 @@ var seq int
 func key() string               { b := make([]byte, 12); rand.Read(b); return hex.EncodeToString(b) }
 func capv(x, m float64) float64 { return math.Min(m, math.Max(-m, x)) }
 func (m *Room) leave(p *Player) {
-	cars := &m.cars
+	cars := m.cars
 	if p.Car >= 0 {
 		c := &cars[p.Car]
 		c.Driver = 0
@@ -69,8 +73,17 @@ func (m *Room) leave(p *Player) {
 	}
 }
 func (m *Room) action(p *Player, s string) {
-	cars, players := &m.cars, m.players
+	cars, players := m.cars, m.players
 	if p.Down > 0 {
+		return
+	}
+	if p.Car >= 0 && (s == "l" || s == "v") {
+		c := &cars[p.Car]
+		if s == "l" {
+			c.Lights = !c.Lights
+		} else {
+			c.Hazard = !c.Hazard
+		}
 		return
 	}
 	if s == "e" {
@@ -129,6 +142,58 @@ func (m *Room) action(p *Player, s string) {
 		}
 	}
 }
+func (m *Room) spawn(p *Player, model int) {
+	if model < 0 || model > 3 {
+		model = 0
+	}
+	best := -1.
+	for _, z := range []float64{22, 29} {
+		for _, x := range []float64{0, -4, 4, -8, 8} {
+			gap := 1000.
+			for _, c := range m.cars {
+				gap = math.Min(gap, math.Hypot(c.X-x, c.Z-z))
+			}
+			if gap > best {
+				best = gap
+				p.X = x
+				p.Z = z + 3
+			}
+			if gap >= 3.9 {
+				break
+			}
+		}
+		if best >= 3.9 {
+			break
+		}
+	}
+	m.cars = append(m.cars, Car{ID: p.ID, owner: p.ID, Model: model, X: p.X, Z: p.Z - 3, Lights: m.track.ID == "dusk"})
+}
+
+// Keep any borrowed vehicle in play if its original owner disconnects.
+func (m *Room) depart(p *Player) {
+	m.leave(p)
+	for i, c := range m.cars {
+		if c.owner != p.ID {
+			continue
+		}
+		if c.Driver != 0 {
+			for j, b := range m.cars {
+				if b.Driver == 0 {
+					m.cars[i].owner = b.owner
+					i = j
+					break
+				}
+			}
+		}
+		m.cars = append(m.cars[:i], m.cars[i+1:]...)
+		for _, q := range m.players {
+			if q.Car > i {
+				q.Car--
+			}
+		}
+		return
+	}
+}
 func tick() {
 	lock.Lock()
 	defer lock.Unlock()
@@ -140,11 +205,12 @@ func tick() {
 	}
 }
 func (m *Room) step() {
-	cars, players := &m.cars, m.players
+	cars, players := m.cars, m.players
 	const dt = 1. / 60
 	for id, p := range players {
 		if time.Since(p.last) > 8*time.Second {
-			m.leave(p)
+			m.depart(p)
+			cars = m.cars
 			delete(players, id)
 			continue
 		}
@@ -345,7 +411,7 @@ func state(w http.ResponseWriter, r *http.Request) {
 		m = room(layout)
 		rooms[in.Map] = m
 	}
-	players, cars := m.players, &m.cars
+	players := m.players
 	p := players[in.Token]
 	if p == nil {
 		if len(players) >= 10 {
@@ -359,6 +425,7 @@ func state(w http.ResponseWriter, r *http.Request) {
 			name = name[:14]
 		}
 		p = &Player{ID: seq, Name: string(name), Z: 28, X: float64((seq-1)%3-1) * 4, Car: -1, HP: 100}
+		m.spawn(p, in.Model)
 		players[in.Token] = p
 	}
 	p.last = time.Now()
@@ -369,7 +436,7 @@ func state(w http.ResponseWriter, r *http.Request) {
 	for _, q := range players {
 		list = append(list, q)
 	}
-	data, _ := json.Marshal([]any{in.Token, p.ID, list, cars})
+	data, _ := json.Marshal([]any{in.Token, p.ID, list, m.cars, time.Now().UnixMilli()})
 	w.Header().Set("Content-Type", "application/json")
 	lock.Unlock()
 	w.Write(data)
@@ -446,7 +513,7 @@ type Track struct {
 }
 type Room struct {
 	players map[string]*Player
-	cars    [3]Car
+	cars    []Car
 	track   Track
 	gates   [][3]int
 }
@@ -464,17 +531,17 @@ func room(t Track) *Room {
 			gates = append(gates, b)
 		}
 	}
-	return &Room{track: t, gates: gates, players: map[string]*Player{}, cars: [3]Car{{X: -4, Z: 24}, {Z: 24}, {X: 4, Z: 24}}}
+	return &Room{track: t, gates: gates, players: map[string]*Player{}}
 }
 
 var layouts = presets()
 var rooms = map[string]*Room{}
-var order = []string{"parking", "jump", "rings", "dock", "slalom", "eight", "port", "open"}
+var order = []string{"dusk", "parking", "jump", "rings", "dock", "slalom", "eight", "port", "open"}
 
 func presets() map[string]Track {
 	out := map[string]Track{}
-	for i, name := range []string{"Parking • Klasyk", "Slalom • Sprint", "Ósemka • Drift", "Port • Labirynt", "Pusta płyta", "Lotnisko • Skoki", "Rondo • Czasówka", "Terminal • Kontenery"} {
-		id := []string{"parking", "slalom", "eight", "port", "open", "jump", "rings", "dock"}[i]
+	for i, name := range []string{"Parking • Klasyk", "Slalom • Sprint", "Ósemka • Drift", "Port • Labirynt", "Pusta płyta", "Lotnisko • Skoki", "Rondo • Czasówka", "Terminal • Kontenery", "Bulwary • Wieczór"} {
+		id := []string{"parking", "slalom", "eight", "port", "open", "jump", "rings", "dock", "dusk"}[i]
 		t := Track{id, name, [][3]int{}}
 		add := func(k, x, z int) { t.Items = append(t.Items, [3]int{k, x, z}) }
 		loop := func(cx, cz, r, n, k int) {
@@ -484,6 +551,27 @@ func presets() map[string]Track {
 			}
 		}
 		switch i {
+		case 8:
+			add(17, 0, 9)
+			add(19, 0, -29)
+			add(20, 35, -52)
+			add(19, 68, -7)
+			add(20, 32, 49)
+			add(20, -33, 49)
+			add(19, -69, 0)
+			add(20, -37, -52)
+			for _, x := range []int{-43, 43} {
+				add(16, x, -20)
+				add(16, x, 17)
+				loop(x, -20, 17, 12, 0)
+				loop(x, 17, 17, 12, 0)
+			}
+			for x := -84; x <= 84; x += 6 {
+				add(1, x, -68)
+				add(1, x, 67)
+			}
+			add(10, 81, -25)
+			add(12, -81, 25)
 		case 0:
 			for _, x := range []int{-21, 0, 21} {
 				add(5, x, 0)
@@ -520,7 +608,7 @@ func presets() map[string]Track {
 				add(0, x, 14)
 			}
 		}
-		if i >= 5 {
+		if i >= 5 && i < 8 {
 			add(17, 0, 13)
 			switch i {
 			case 5:

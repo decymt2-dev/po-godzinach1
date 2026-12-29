@@ -46,3 +46,7 @@ const view=renderer.domElement
 view.onpointerdown=e=>{if(!online||look)return;view.setPointerCapture(e.pointerId);look={id:e.pointerId,x:e.clientX}}
 view.onpointermove=e=>{if(look?.id!==e.pointerId)return;let d=(e.clientX-look.x)*.009;look.x=e.clientX;if(mode<0)yaw+=d;else orbit+=d}
 view.onlostpointercapture=view.onpointercancel=view.onpointerup=e=>{if(look?.id===e.pointerId)look=null}
+for(const [id,k] of [['lights','l'],['hazard','v']]){
+ const b=document.getElementById(id)
+ b.onclick=()=>{if(mode>=0)signals.push(k);b.blur()}
+}

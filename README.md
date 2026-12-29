@@ -1,10 +1,10 @@
-# Po godzinach 0.4
+# Po godzinach 0.5
 
 [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/decymt2-dev/po-godzinach1)
 
 Powyższy przycisk tworzy własny serwer. Do gry użyj adresu działającej usługi onrender.com.
 
-Osobny parking dla 10 graczy na każdej mapie. Trzy auta, widok 3D i zapasowy widok z góry. Kod klienta i grafika są w www. Folder Modele zawiera dodatkowe eksporty GLB. Gra buduje uproszczone modele w models.js.
+Osobny parking dla 10 graczy na każdej mapie. Cztery modele, po jednym aucie na gracza, widok 3D i zapasowy widok z góry. Kod klienta i grafika są w www. Folder Modele zawiera dodatkowe eksporty GLB z wersji 0.4. Gra buduje uproszczone modele w models.js.
 
 ## Serwer
 
@@ -15,6 +15,8 @@ Render Blueprint korzysta z render.yaml w katalogu głównym. Jeden proces obsł
 Plansza ma 200 × 160 metrów. Na Lotnisku najedź na skocznię od strony wskazanej strzałką i przeleć nad kontenerem. Na Rondzie i Terminalu kieruj się do oznaczonych bramek. Czas startuje przy pierwszym przejeździe przez metę. Przejedź przez wszystkie bramki w kolejności i wróć na metę. Rekord dotyczy bieżącej sesji. W edytorze wybierz start i przynajmniej jedną bramkę albo pomiń oba elementy dla swobodnej jazdy.
 
 ## Sterowanie
+
+Na Bulwarach światła są domyślnie włączone. L przełącza światła, V przełącza awaryjne. Każdy wybiera model przed grą, również ten sam co znajomi.
 
 Na telefonie graj poziomo. Przeciągnij palcem po parkingu, aby obrócić kamerę. Podejdź do auta i wybierz WSIĄDŹ. GAZ działa podczas przytrzymania. AUTO utrzymuje gaz po dotknięciu. RĘCZNY zachowuje AUTO i pozwala zarzucić tyłem. STOP, cofanie albo ponowne dotknięcie AUTO wyłączają gaz. STOP hamuje bez cofania. COFAJ włącza jazdę do tyłu. Wysiadaj po zatrzymaniu.
 

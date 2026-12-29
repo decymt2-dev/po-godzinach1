@@ -13,14 +13,14 @@ import (
 func TestParking(t *testing.T) {
 	m := room(layouts["parking"])
 	rooms = map[string]*Room{"parking": m}
-	players, cars := m.players, &m.cars
+	players := m.players
 	seq = 0
-	*cars = [3]Car{{X: -4, Z: 24}, {Z: 24}, {X: 4, Z: 24}}
+
 	server := httptest.NewServer(http.HandlerFunc(state))
 	defer server.Close()
 	tokens := map[string]string{}
 	send := func(name, k, a string) ([]Player, []Car) {
-		data, _ := json.Marshal(Input{Token: tokens[name], Name: name, K: k, Action: a})
+		data, _ := json.Marshal(Input{Token: tokens[name], Name: name, Model: int(name[0]-'A') % 4, K: k, Action: a})
 		req, _ := http.NewRequest("POST", server.URL, bytes.NewReader(data))
 		req.Header.Set("X-Game", "1")
 		resp, err := server.Client().Do(req)
@@ -47,16 +47,31 @@ func TestParking(t *testing.T) {
 	for i := 0; i < 10; i++ {
 		send(string(rune('A'+i)), "w", "")
 	}
+	cars := m.cars
 	step(14)
 	send("G", "", "")
 	send("A", "", "e")
 	send("B", "", "e")
 	send("C", "", "e")
 	ps, cs := send("D", "", "e")
-	if len(ps) != 10 || cs[0].Driver != 1 || cs[1].Driver != 2 || cs[2].Driver != 3 || players[tokens["D"]].Car >= 0 {
+	if len(ps) != 10 || cs[0].Driver != 1 || cs[1].Driver != 2 || cs[2].Driver != 3 || len(cs) != 10 || cs[3].Driver != 4 || cs[3].Model != 3 {
 		t.Fatal("occupancy")
 	}
-	t.Log("10 sessions, 3 drivers, duplicate entry refused")
+	for _, n := range []string{"E", "F", "G", "H", "I", "J"} {
+		send(n, "", "e")
+	}
+	for i, c := range cars {
+		if c.Driver != i+1 {
+			t.Fatal("driver", i)
+		}
+	}
+	send("D", "", "l")
+	_, cs = send("B", "", "v")
+	if !cs[3].Lights || !cs[1].Hazard {
+		t.Fatal("signals")
+	}
+	t.Log("10 cars, 10 drivers, synced lights")
+	send("D", "", "e")
 	send("A", "w", "")
 	step(90)
 	send("A", "wdh", "")
@@ -75,6 +90,8 @@ func TestParking(t *testing.T) {
 	if cars[0].Driver != 0 {
 		t.Fatal("exit")
 	}
+	players[tokens["D"]].X = players[tokens["A"]].X
+	players[tokens["D"]].Z = players[tokens["A"]].Z + 1
 	send("D", "", "j")
 	hit := false
 	for _, p := range players {
@@ -87,7 +104,7 @@ func TestParking(t *testing.T) {
 	}
 	players[tokens["C"]].last = time.Now().Add(-10 * time.Second)
 	tick()
-	if cars[2].Driver != 0 {
+	if len(m.cars) != 9 || m.cars[players[tokens["J"]].Car].Driver != 10 {
 		t.Fatal("disconnection")
 	}
 	t.Log("brake, exit, combat, timeout passed")
@@ -104,8 +121,9 @@ func TestTracks(t *testing.T) {
 	}
 	a, b := room(layouts["slalom"]), room(layouts["open"])
 	a.players["a"] = &Player{ID: 1, Car: -1, Z: 27, last: time.Now()}
+	a.cars = []Car{{Z: 24}}
 	a.action(a.players["a"], "e")
-	if a.cars[1].Driver != 1 || b.cars[1].Driver != 0 {
+	if a.cars[0].Driver != 1 || len(b.cars) != 0 {
 		t.Fatal("rooms")
 	}
 	x, z, vx, vz := 0., 1.4, 0., -12.
@@ -119,7 +137,7 @@ func TestFlightAndTimer(t *testing.T) {
 	m := room(layouts["jump"])
 	p := &Player{ID: 1, Car: 0, k: "w", last: time.Now()}
 	m.players["test"] = p
-	m.cars[0].Driver = 1
+	m.cars = []Car{{Driver: 1, X: -4, Z: 24}}
 	c := &m.cars[0]
 	peak := 0.
 	landed := false
@@ -165,6 +183,8 @@ func TestHandbrake(t *testing.T) {
 		m := room(layouts["open"])
 		p := &Player{ID: 1, Car: 1, k: key, last: time.Now()}
 		m.players["x"] = p
+		m.cars = make([]Car, 2)
+		m.cars[0].X = 20
 		c := &m.cars[1]
 		c.Driver = 1
 		c.Vz = -18
