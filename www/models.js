@@ -7,15 +7,28 @@ function box(g,c,x,y,z,w,h,d){let o=put(g,new T.Mesh(cube,mat(c)),x,y,z);o.scale
 function cyl(g,c,x,y,z,r,h,n=20){return put(g,new T.Mesh(new T.CylinderGeometry(r,r,h,n),mat(c)),x,y,z)}
 function rod(g,c,a,b,r){let d=v(...b).sub(v(...a)),o=cyl(g,c,...v(...a).lerp(v(...b),.5).toArray(),r,d.length(),8);o.quaternion.setFromUnitVectors(v(0,1,0),d.normalize());return o}
 function face(g,c,...p){let a=[];for(let i=2;i<p.length;i++)a.push(...p[0],...p[i-1],...p[i]);let geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(a,3));geo.computeVertexNormals();return put(g,new T.Mesh(geo,mat(c)))}
-function loft(g,c,rows){let last;for(let [z,w,b,t] of rows){let h=t-b,ring=[[-w*.94,b],[-w,b+h*.3],[-w,t-h*.16],[-w*.88,t],[0,t+.025],[w*.88,t],[w,t-h*.16],[w,b+h*.3],[w*.94,b]].map(([x,y])=>[x,y,z]);if(last)for(let i=0;i<ring.length;i++){let j=(i+1)%ring.length;face(g,c,last[i],last[j],ring[j],ring[i])}else face(g,c,...ring);last=ring}face(g,c,...last)}
+function loft(g,c,rows){let last;for(let [z,w,b,t] of rows){let h=t-b,ring=[[-w*.94,b],[-w*.99,b+h*.2],[-w,b+h*.57],[-w*.99,t-h*.13],[-w*.95,t-h*.04],[-w*.86,t],[-w*.58,t+.016],[0,t+.024],[w*.58,t+.016],[w*.86,t],[w*.95,t-h*.04],[w*.99,t-h*.13],[w,b+h*.57],[w*.99,b+h*.2],[w*.94,b]].map(([x,y])=>[x,y,z]);if(last)for(let i=0;i<ring.length;i++){let j=(i+1)%ring.length;face(g,c,last[i],last[j],ring[j],ring[i])}else face(g,c,...ring);last=ring}face(g,c,...last)}
 const black=0x10151c,silver=0xb9c6d1,glass=0x1b3548,white=0xf5f2df,red=0xe02431
 const names=['Camry XV70 Executive','Auris Touring Sports 2015','Passat B6 Sedan']
 function car(i){
 let g=group(scene),a=i===1,b=i===2,L=[2.44,2.29,2.38][i],w=[.92,.88,.91][i],h=[1.43,1.49,1.46][i],c=[0x78442c,0x095cb1,0x14171c][i],rear=a?2.19:1.75,roof=a?1.84:b?.99:.81
 g.userData.wheels=[]
-loft(g,c,[[-L,.84*w,.21,.78],[-L+.19,.95*w,.16,.855],[-L+.75,w,.16,.94],[-.98,w,.16,.97],[.64,w,.16,1.02],[L-.54,w,.16,1.06],[L-.1,.98*w,.18,1.04],[L,.91*w,.25,.96]])
-loft(g,glass,[[-1.21,.82,.92,1],[-.35,.715,.94,h-.05],[-.1,.717,.94,h],[roof-.2,.72,.95,h],[roof,.72,.97,h-.045],[rear,.82,.99,1.06]])
-loft(g,c,[[-.38,.713,h-.064,h-.043],[-.12,.728,h-.022,h+.01],[roof-.25,.733,h-.023,h+.015],[roof,.727,h-.065,h-.032]])
+loft(g,c,[[-L,.84*w,.21,.78],[-L+.07,.91*w,.18,.82],[-L+.19,.95*w,.16,.855],[-L+.45,.99*w,.16,.904],[-L+.75,w,.16,.94],[-.98,w,.16,.97],[.64,w,.16,1.02],[L-.54,w,.16,1.06],[L-.17,.996*w,.17,1.05],[L-.07,.961*w,.19,1.02],[L,.91*w,.25,.96]])
+// A single cabin shell shares roof and window seams.
+let sections=[[-1.21,.823,1],[-.65,.754,h-.159],[-.35,.715,h-.059],[-.13,.708,h-.016],[roof-.26,.708,h-.017],[roof,.72,h-.065],[rear,.82,1.054]]
+let row=([z,u,y])=>[-1,-.8,-.4,0,.4,.8,1].map(f=>[u*f,y+.032*(1-f*f),z])
+for(let n=1;n<sections.length;n++){
+ let l=row(sections[n-1]),r=row(sections[n])
+ for(let q=0;q<6;q++)face(g,n>=3&&n<=5?c:glass,l[q],l[q+1],r[q+1],r[q])
+ for(let side of [-1,1]){
+  let f=side>0?6:0,p=l[f],t=r[f],lower=x=>[side*.829,.959+(x[2]+1.21)*.031,x[2]]
+  face(g,glass,lower(p),p,t,lower(t));rod(g,c,p,t,.023)
+ }
+}
+if(a){
+ let frame=box(g,black,0,h+.022,.48,1.075,.018,1.04);frame.name='Rama szyberdachu'
+ box(g,glass,0,h+.033,.48,1.025,.008,.985).name='Szyberdach Auris'
+}
 for(let s of [-1,1]){
 let P=(x,y,z)=>[x*s,y,z]
 rod(g,c,P(.846,.945,-1.23),P(.716,h-.04,-.35),.043)
@@ -24,13 +37,13 @@ face(g,c,P(.72,h-.05,roof-.23),P(.72,h-.04,roof),P(.843,1,rear+.01),P(.858,1, re
 for(let z of a?[.25,1.16]:[.27])rod(g,black,P(.85,.96,z),P(.72,h,z),.053)
 rod(g,silver,P(.856,.967,-1.13),P(.86,1.04,rear-.16),.014)
 rod(g,silver,P(w,.285,-1),P(w,.285,1),.018)
-if(a)rod(g,silver,P(.59,h+.055,-.17),P(.59,h+.055,1.7),.027)
+if(a){rod(g,silver,P(.59,h+.055,-.17),P(.59,h+.055,1.7),.022);for(let z of [-.12,.8,1.53])rod(g,black,P(.59,h-.022,z),P(.59,h+.05,z),.024)}
 for(let z of [-1.04,.24,1.04])box(g,black,s*(w+.003),.64,z,.007,.55,.009)
 for(let z of [.08,.9])box(g,silver,s*w,.86,z,.037,.036,.17)
-box(g,c,s*.972,1.06,-.83,.24,.112,.14)
+oval(g,c,s*.964,1.06,-.83,.135,.062,.083)
 box(g,glass,s*.983,1.06,-.751,.19,.085,.02)
 for(let z of [-L+.97,-L+.97+[2.82,2.6,2.71][i]]){
-let wheel=group(g,s*(w-.045),.347,z);g.userData.wheels.push(wheel)
+let wheel=group(g,s*(w-.067),.347,z);wheel.rotation.order="YXZ";g.userData.wheels.push(wheel)
 cyl(wheel,black,0,0,0,.35,.204,32).rotation.z=pi/2
 cyl(wheel,0x46525c,s*.107,0,0,.256,.018,32).rotation.z=pi/2
 for(let n=0;n<(a?5:10);n++){let t=n*2*pi/(a?5:10);box(wheel,silver,s*.121,.136*Math.cos(t),.136*Math.sin(t),.02,.216,a?.06:.036).rotation.x=t}
@@ -55,24 +68,59 @@ box(g,white,0,.49,z,.495,.118,.016);box(g,0x1254af,-.222,.49,z,.044,.116,.018)
 for(let n=0;n<6;n++)box(g,black,-.155+n*.062,.49,z,.031,.064,.021)
 cyl(g,silver,0,z>0?.81:.687,z,.076,.032).rotation.x=pi/2
 }
-box(g,black,0,.021,0,1.91,.013,L*2)
+box(g,0x151b21,0,.198,L-.017,1.42,.09,.11)
+box(g,c,0,1.009,L-.065,1.53,.042,.113)
+for(let x of [-.4,-.2,0,.2,.4])box(g,black,x,.17,L-.02,.029,.093,.13)
+for(let side of [-1,1]){
+ for(let j=0;j<4;j++)box(g,0x961624,side*(.4+j*.087),.852,L+.021,.056,.031,.009)
+ rod(g,silver,[side*.837,.998,-1.06],[side*.843,1.053,rear-.16],.009)
+ box(g,black,side*.903,.238,.03,.063,.071,1.88)
+ box(g,silver,side*.581,.226,L-.012,.16,.14,.08)
+}
+if(!a)for(let n=0;n<6;n++){
+ let f=(n+1)/8
+ rod(g,0x334452,[-.555,h-.065+(1.054-h+.065)*f+.022,roof+(rear-roof)*f],[.555,h-.065+(1.054-h+.065)*f+.022,roof+(rear-roof)*f],.003)
+}
 trim(g,i,L,w,h,c)
 return g}
-function person(id){
-let g=group(scene),c=[0xff6135,0x13baaf,0xe89c1d,0x805bf0][id%4],skin=0xd79971
-box(g,c,0,1.09,0,.45,.61,.295)
-box(g,skin,0,1.565,0,.298,.332,.29)
-box(g,black,0,1.727,0,.343,.142,.34);box(g,c,0,1.686,-.19,.33,.042,.167)
-box(g,black,0,1.585,-.15,.309,.078,.042)
-g.limbs=[]
-for(let s of [-1,1]){
-let l=group(g,s*.122,.82,0),r=group(g,s*.297,1.32,0);g.limbs.push(l,r)
-box(l,0x222c42,0,-.37,0,.195,.73,.208);box(l,white,0,-.735,-.05,.207,.136,.328)
-box(r,c,0,-.233,0,.151,.49,.204);box(r,skin,0,-.538,0,.145,.159,.155)
+const unitBall=new T.SphereGeometry(1,12,9)
+function oval(g,c,x,y,z,w,h,d){
+ const mesh=put(g,new T.Mesh(unitBall,mat(c)),x,y,z);mesh.scale.set(w,h,d);return mesh
 }
-g.finger=box(g.limbs[3],skin,0,-.702,0,.052,.219,.057)
-cyl(g,0x31343b,0,.008,0,.39,.01)
-return g}
+function person(id){
+ let g=group(scene),c=[0xef5b24,0x16a596,0xffbb29,0x8160ff][id%4],skin=[0xc58866,0xe5ac84,0x995d40][id%3],jeans=0x202c40
+ oval(g,jeans,0,.845,0,.218,.153,.144)
+ oval(g,c,0,1.135,0,.25,.362,.165)
+ oval(g,c,0,1.328,.115,.22,.134,.112)
+ cyl(g,skin,0,1.435,0,.079,.13)
+ oval(g,skin,0,1.57,-.014,.137,.178,.134)
+ oval(g,black,0,1.687,0,.156,.104,.158)
+ oval(g,c,0,1.667,-.125,.148,.019,.132)
+ oval(g,skin,0,1.552,-.145,.024,.033,.027)
+ box(g,black,0,1.594,-.142,.092,.012,.014)
+ box(g,white,0,1.15,-.161,.012,.399,.01)
+ box(g,white,0,1.231,.164,.198,.032,.011)
+ g.limbs=[]
+ for(let s of [-1,1]){
+  oval(g,black,s*.065,1.585,-.132,.062,.041,.018)
+  oval(g,skin,s*.135,1.557,0,.024,.043,.027)
+  let l=group(g,s*.112,.84,0),r=group(g,s*.249,1.334,0);g.limbs.push(l,r)
+  oval(l,jeans,0,-.209,0,.106,.258,.108)
+  oval(l,jeans,0,-.54,.013,.087,.234,.086)
+  oval(l,white,0,-.755,-.047,.098,.077,.167)
+  box(l,black,0,-.811,-.045,.17,.031,.277)
+  box(l,c,s*.092,-.741,-.061,.012,.026,.13)
+  oval(r,c,s*.022,-.108,0,.097,.187,.1)
+  oval(r,c,s*.04,-.366,-.033,.08,.19,.09)
+  rod(r,white,[s*.115,-.076,0],[s*.12,-.439,-.03],.014)
+  oval(r,skin,s*.04,-.557,-.075,.071,.092,.065)
+  if(typeof batch==='function'){batch(l);batch(r)}
+ }
+ g.finger=oval(g.limbs[3],skin,.04,-.701,-.075,.022,.107,.026)
+ cyl(g,0x31343b,0,.008,0,.39,.01)
+ if(typeof batch==='function')batch(g)
+ return g
+}
 function trim(g,i,L,w,h,c){
 const metal=0xdce6ea,dark=0x141b24,led=new T.MeshBasicMaterial({color:0xe9fbff}),tail=new T.MeshBasicMaterial({color:0xff3944})
 function ring(parent,x,y,z,r,thick,color,side=false){
@@ -115,7 +163,7 @@ for(let s of [-1,1]){
 box(g,metal,0,.732,L+.017,i===2?1.61:1.04,.02,.018)
 box(g,tail,0,i===1?h-.061:1.083,i===1?1.883:1.696,.47,.026,.057)
 if(i===1){box(g,c,0,h-.039,1.85,1.48,.06,.22);rod(g,dark,[-.27,1.134,2.155],[.34,1.175,2.137],.016)}
-if(i===0)box(g,glass,0,h+.029,.06,1.17,.012,.51)
+
 for(let z of [L+.05,-L-.078]){
  let y=z>0?.81:.687
  cyl(g,dark,0,y,z,.074,.014).rotation.x=pi/2

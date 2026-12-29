@@ -35,12 +35,19 @@ type Player struct {
 	last                    time.Time
 	k                       string
 	cool                    float64
+	Next, Laps              int
+	Lap, Best, Previous     float64
+	lapStart                time.Time
 }
 type Car struct {
 	X, Z, A, Vx, Vz, Steer float64
 	Driver                 int
 	Drift                  bool
 	handTime               float64
+	Spin, Slip             float64
+	Y, Vy, Pitch           float64
+	Air, Brake             bool
+	ramp                   int
 }
 
 var lock sync.Mutex
@@ -53,9 +60,12 @@ func (m *Room) leave(p *Player) {
 	if p.Car >= 0 {
 		c := &cars[p.Car]
 		c.Driver = 0
-		p.X = capv(c.X-1.6*math.Cos(c.A), 48)
-		p.Z = capv(c.Z-1.6*math.Sin(c.A), 38)
+		p.X = capv(c.X-1.6*math.Cos(c.A), 98)
+		p.Z = capv(c.Z-1.6*math.Sin(c.A), 78)
 		p.Car = -1
+		p.Lap = 0
+		p.Next = 0
+		p.lapStart = time.Time{}
 	}
 }
 func (m *Room) action(p *Player, s string) {
@@ -66,7 +76,7 @@ func (m *Room) action(p *Player, s string) {
 	if s == "e" {
 		if p.Car >= 0 {
 			c := cars[p.Car]
-			if math.Hypot(c.Vx, c.Vz) < 1.5 {
+			if !c.Air && math.Hypot(c.Vx, c.Vz) < 1.5 {
 				m.leave(p)
 			}
 			return
@@ -108,8 +118,8 @@ func (m *Room) action(p *Player, s string) {
 		if q != p && q.Car < 0 && q.Down <= 0 && math.Hypot(q.X-p.X, q.Z-p.Z) < 2.1 {
 			p.A = math.Atan2(q.X-p.X, p.Z-q.Z)
 			q.HP -= damage
-			q.X = capv(q.X+.55*math.Sin(p.A), 48)
-			q.Z = capv(q.Z-.55*math.Cos(p.A), 38)
+			q.X = capv(q.X+.55*math.Sin(p.A), 98)
+			q.Z = capv(q.Z-.55*math.Cos(p.A), 78)
 			if q.HP <= 0 {
 				q.Down = 3
 				q.HP = 0
@@ -166,8 +176,8 @@ func (m *Room) step() {
 				v = .13
 			}
 			l := math.Hypot(dx, dz)
-			p.X = capv(p.X+v*(dx*math.Cos(a)-dz*math.Sin(a))/l, 48)
-			p.Z = capv(p.Z+v*(dx*math.Sin(a)+dz*math.Cos(a))/l, 38)
+			p.X = capv(p.X+v*(dx*math.Cos(a)-dz*math.Sin(a))/l, 98)
+			p.Z = capv(p.Z+v*(dx*math.Sin(a)+dz*math.Cos(a))/l, 78)
 		}
 		for _, c := range cars {
 			sn, cs := math.Sincos(c.A)
@@ -195,65 +205,89 @@ func (m *Room) step() {
 				k = p.k
 			}
 		}
-		sn, cs := math.Sincos(c.A)
-		v := c.Vx*sn - c.Vz*cs
-		hand := strings.Contains(k, "h")
-		grip := 6.
-		turn := 1.52
-		if hand {
-			grip = .72
-			turn = 2.28
-		}
-		c.Steer += (axis(k, "d", "a") - c.Steer) * .13
-		c.A += c.Steer * turn * capv(v/6, 1) * dt
-		sn, cs = math.Sincos(c.A)
-		v = c.Vx*sn - c.Vz*cs
-		side := c.Vx*cs + c.Vz*sn
-		acc := axis(k, "w", "s")
-		power := 11. - float64(i)
-		if acc*v < 0 {
-			power = 20
-		}
-		v += dt * (power*acc - .26*v)
-		if strings.Contains(k, "b") {
-			v = math.Copysign(math.Max(0, math.Abs(v)-26*dt), v)
-			side *= .84
-		}
-		if acc == 0 && math.Abs(v) < .15 {
-			v = 0
-		}
-		if v < -10 {
-			v = -10
-		}
-		if hand {
-			c.handTime += dt
-		} else {
-			c.handTime = 0
-		}
-		if hand && acc == 0 {
-			if math.Abs(c.Steer) > .1 && c.handTime < .42 {
-				v *= .992
-			} else {
-				v *= .946
+		oldX, oldZ := c.X, c.Z
+		c.Brake = strings.ContainsAny(k, "hb") || strings.Contains(k, "s") && c.Vx*math.Sin(c.A)-c.Vz*math.Cos(c.A) > 0
+		if !c.Air {
+			sn, cs := math.Sincos(c.A)
+			v := c.Vx*sn - c.Vz*cs
+			hand := strings.Contains(k, "h")
+			// The handbrake releases rear grip progressively. Countersteer brings the rear in.
+			speed := math.Hypot(c.Vx, c.Vz)
+			rear := 0.
+			if hand {
+				rear = capv(speed/8, 1)
 			}
+			rate := 4.
+			if hand {
+				rate = 15
+			}
+			c.Slip += (rear - c.Slip) * dt * rate
+			c.Steer += (axis(k, "d", "a") - c.Steer) * .145
+			lateral := c.Vx*cs + c.Vz*sn
+			balance := capv(lateral/math.Max(speed, 1), 1)
+			target := c.Steer * (1.55 + 1.22*c.Slip) * capv(v/6, 1)
+			if math.Abs(balance) > .69 && balance*target < 0 {
+				target *= math.Max(.12, 1-(math.Abs(balance)-.69)*4)
+			}
+			c.Spin += (target - c.Spin) * dt * (10 - 4*c.Slip)
+			c.A += c.Spin * dt
+			grip := 7.4 - 6.65*c.Slip
+			sn, cs = math.Sincos(c.A)
+			v = c.Vx*sn - c.Vz*cs
+			side := c.Vx*cs + c.Vz*sn
+			acc := axis(k, "w", "s")
+			power := 11. - float64(i)
+			if acc*v < 0 {
+				power = 20
+			}
+			v += dt * (power*acc - .26*v)
+			if strings.Contains(k, "b") {
+				v = math.Copysign(math.Max(0, math.Abs(v)-26*dt), v)
+				side *= .84
+			}
+			if acc == 0 && math.Abs(v) < .15 {
+				v = 0
+			}
+			if v < -10 {
+				v = -10
+			}
+			if hand {
+				c.handTime += dt
+			} else {
+				c.handTime = 0
+			}
+			if hand && acc != 0 {
+				v *= 1 - .38*dt
+			}
+			if hand && acc == 0 {
+				if math.Abs(c.Steer) > .1 && c.handTime < .42 {
+					v *= .992
+				} else {
+					v *= .946
+				}
+			}
+			if driver == nil {
+				v *= .92
+			}
+			side *= 1 - grip*dt
+			c.Drift = c.Y == 0 && driver != nil && math.Abs(side) > 3 && math.Abs(v) > 4
+			if c.Drift {
+				driver.Score += math.Abs(side) * dt * 10
+			}
+			c.Vx = v*sn + side*cs
+			c.Vz = -v*cs + side*sn
+		} else {
+			c.Drift = false
+			c.Spin *= .95
+			c.A += c.Spin * dt
 		}
-		if driver == nil {
-			v *= .92
-		}
-		side *= 1 - grip*dt
-		c.Drift = driver != nil && math.Abs(side) > 3 && math.Abs(v) > 4
-		if c.Drift {
-			driver.Score += math.Abs(side) * dt * 10
-		}
-		c.Vx = v*sn + side*cs
-		c.Vz = -v*cs + side*sn
 		c.X += c.Vx * dt
 		c.Z += c.Vz * dt
 		for j := 0; j < i; j++ {
 			b := &cars[j]
 			x, z := c.X-b.X, c.Z-b.Z
 			d := math.Hypot(x, z)
-			if d < 3 && d > 0 {
+			if math.Abs(c.Y-b.Y) < 1.45 && d < 3 && d > 0 {
 				f := (3 - d) / d * .5
 				c.X += x * f
 				c.Z += z * f
@@ -261,13 +295,17 @@ func (m *Room) step() {
 				b.Z -= z * f
 			}
 		}
-		collide(&c.X, &c.Z, 1.18, m.track.Items, &c.Vx, &c.Vz)
-		if math.Abs(c.X) > 47.4 {
-			c.X = capv(c.X, 47.4)
+		c.vertical(m.track.Items, oldX, oldZ)
+		collideHeight(&c.X, &c.Z, 1.18, m.track.Items, &c.Vx, &c.Vz, c.Y)
+		if driver != nil {
+			m.timeLap(driver, c, oldX, oldZ, time.Now())
+		}
+		if math.Abs(c.X) > 97.4 {
+			c.X = capv(c.X, 97.4)
 			c.Vx *= -.36
 		}
-		if math.Abs(c.Z) > 37.4 {
-			c.Z = capv(c.Z, 37.4)
+		if math.Abs(c.Z) > 77.4 {
+			c.Z = capv(c.Z, 77.4)
 			c.Vz *= -.36
 		}
 	}
@@ -410,20 +448,33 @@ type Room struct {
 	players map[string]*Player
 	cars    [3]Car
 	track   Track
+	gates   [][3]int
 }
 
 func room(t Track) *Room {
-	return &Room{track: t, players: map[string]*Player{}, cars: [3]Car{{X: -4, Z: 24}, {Z: 24}, {X: 4, Z: 24}}}
+	var gates [][3]int
+	for _, b := range t.Items {
+		if b[0] == 17 || b[0] == 18 {
+			gates = append(gates, b)
+			break
+		}
+	}
+	for _, b := range t.Items {
+		if b[0] == 19 || b[0] == 20 {
+			gates = append(gates, b)
+		}
+	}
+	return &Room{track: t, gates: gates, players: map[string]*Player{}, cars: [3]Car{{X: -4, Z: 24}, {Z: 24}, {X: 4, Z: 24}}}
 }
 
 var layouts = presets()
 var rooms = map[string]*Room{}
-var order = []string{"parking", "slalom", "eight", "port", "open"}
+var order = []string{"parking", "jump", "rings", "dock", "slalom", "eight", "port", "open"}
 
 func presets() map[string]Track {
 	out := map[string]Track{}
-	for i, name := range []string{"Parking • Klasyk", "Slalom • Sprint", "Ósemka • Drift", "Port • Labirynt", "Pusta płyta"} {
-		id := []string{"parking", "slalom", "eight", "port", "open"}[i]
+	for i, name := range []string{"Parking • Klasyk", "Slalom • Sprint", "Ósemka • Drift", "Port • Labirynt", "Pusta płyta", "Lotnisko • Skoki", "Rondo • Czasówka", "Terminal • Kontenery"} {
+		id := []string{"parking", "slalom", "eight", "port", "open", "jump", "rings", "dock"}[i]
 		t := Track{id, name, [][3]int{}}
 		add := func(k, x, z int) { t.Items = append(t.Items, [3]int{k, x, z}) }
 		loop := func(cx, cz, r, n, k int) {
@@ -469,6 +520,76 @@ func presets() map[string]Track {
 				add(0, x, 14)
 			}
 		}
+		if i >= 5 {
+			add(17, 0, 13)
+			switch i {
+			case 5:
+				add(19, 0, -43)
+				add(20, 36, -59)
+				add(19, 72, -8)
+				add(20, 34, 52)
+				add(10, 0, -8)
+				add(14, 0, -23)
+				add(8, 72, 17)
+				add(16, 45, 0)
+				for _, x := range []int{-70, -40} {
+					add(6, x, -4)
+					add(12, x, 44)
+				}
+				for z := -60; z <= 60; z += 8 {
+					for _, x := range []int{-10, 10, 62, 82} {
+						add(0, x, z)
+					}
+				}
+				for x := -80; x < 90; x += 12 {
+					add(4, x, -69)
+				}
+			case 6:
+				add(19, 0, -40)
+				add(20, 36, -60)
+				add(19, 72, -8)
+				add(19, 72, 38)
+				add(20, 34, 60)
+				for _, x := range []int{-66, -32, 36} {
+					for _, z := range []int{-29, 28} {
+						add(16, x, z)
+					}
+				}
+				for _, x := range []int{-13, 13, 59, 85} {
+					for z := -42; z <= 46; z += 8 {
+						if x != 13 || z < 12 {
+							add(0, x, z)
+						}
+					}
+				}
+				for _, z := range []int{-71, 71} {
+					for x := 0; x <= 75; x += 6 {
+						add(1, x, z)
+					}
+				}
+			case 7:
+				add(19, 0, -52)
+				add(20, -42, -58)
+				add(19, -77, -12)
+				add(19, -77, 33)
+				add(20, -36, 58)
+				for _, x := range []int{-90, -63, -14, 14, 54, 86} {
+					for z := -36; z <= 36; z += 12 {
+						add(15, x, z)
+					}
+				}
+				for _, z := range []int{-43, 43} {
+					for x := -56; x <= -20; x += 12 {
+						add(14, x, z)
+					}
+				}
+				add(12, -77, 5)
+				add(6, 0, -17)
+				add(16, 34, -8)
+				add(16, 71, 29)
+				add(10, 70, -20)
+			}
+		}
 		out[id] = t
 	}
 	return out
@@ -477,19 +598,57 @@ func valid(t Track) bool {
 	if t.Items == nil || len(t.Items) > 160 || len([]rune(strings.TrimSpace(t.Title))) < 2 || len([]rune(t.Title)) > 32 || strings.IndexFunc(t.Title, unicode.IsControl) >= 0 {
 		return false
 	}
+	starts, points := 0, 0
 	for _, b := range t.Items {
-		if b[0] < 0 || b[0] > 5 || b[1] < -47 || b[1] > 47 || b[2] < -37 || b[2] > 37 || (b[1] > -10 && b[1] < 10 && b[2] >= 18 && b[2] <= 33) {
+		if b[0] == 17 || b[0] == 18 {
+			starts++
+		}
+		if b[0] == 19 || b[0] == 20 {
+			points++
+		}
+		if b[0] < 0 || b[0] > 20 || b[1] < -97 || b[1] > 97 || b[2] < -77 || b[2] > 77 || (b[1] > -10 && b[1] < 10 && b[2] >= 18 && b[2] <= 33) {
 			return false
 		}
 	}
-	return true
+	return starts == 0 && points == 0 || starts == 1 && points > 0
 }
 func collide(x, z *float64, r float64, items [][3]int, vx, vz *float64) {
+	collideHeight(x, z, r, items, vx, vz, 0)
+}
+func collideHeight(x, z *float64, r float64, items [][3]int, vx, vz *float64, height float64) {
 	for _, b := range items {
-		if b[0] < 1 || b[0] > 3 {
+		if b[0] == 16 {
+			dx, dz := *x-float64(b[1]), *z-float64(b[2])
+			l := math.Hypot(dx, dz)
+			if l < 6+r && height < .75 {
+				if l == 0 {
+					dx = 1
+					l = 1
+				}
+				dx /= l
+				dz /= l
+				*x = float64(b[1]) + dx*(6+r)
+				*z = float64(b[2]) + dz*(6+r)
+				if vx != nil {
+					dot := *vx*dx + *vz*dz
+					if dot < 0 {
+						*vx -= 1.3 * dot * dx
+						*vz -= 1.3 * dot * dz
+					}
+				}
+			}
+			continue
+		}
+		if (b[0] < 1 || b[0] > 3) && b[0] != 14 && b[0] != 15 || height > 1.1 && b[0] < 4 || height >= 2.8 {
 			continue
 		}
 		w, d := 2.5, .4
+		if b[0] == 14 || b[0] == 15 {
+			w, d = 6, 1.3
+			if b[0] == 15 {
+				w, d = d, w
+			}
+		}
 		if b[0] == 2 {
 			w, d = d, w
 		}
@@ -600,8 +759,8 @@ func mapsAPI(w http.ResponseWriter, r *http.Request) {
 			out = append(out, summary{k, layouts[k].Title, n})
 		}
 		lock.Unlock()
-		if len(out) > 5 {
-			sort.SliceStable(out[5:], func(i, j int) bool { return out[i+5].Online > out[j+5].Online })
+		if len(out) > 8 {
+			sort.SliceStable(out[8:], func(i, j int) bool { return out[i+8].Online > out[j+8].Online })
 		}
 		json.NewEncoder(w).Encode(out)
 		return
@@ -636,4 +795,110 @@ func mapsAPI(w http.ResponseWriter, r *http.Request) {
 	order = append(order, t.ID)
 	lock.Unlock()
 	w.Write(data)
+}
+
+// A ramp rises along its arrow. Moving off the lip converts forward speed to lift.
+func (c *Car) vertical(items [][3]int, ox, oz float64) {
+	const dt = 1. / 60
+	floor := 0.
+	if c.Y >= 2.8 {
+		for _, b := range items {
+			if b[0] != 14 && b[0] != 15 {
+				continue
+			}
+			dx, dz := math.Abs(c.X-float64(b[1])), math.Abs(c.Z-float64(b[2]))
+			if b[0] == 15 {
+				dx, dz = dz, dx
+			}
+			if dx < 7.18 && dz < 2.48 {
+				floor = 2.8
+				break
+			}
+		}
+	}
+	if c.Air {
+		c.Vy -= 15 * dt
+		c.Y += c.Vy * dt
+		c.Pitch += .08 * (capv(math.Atan2(c.Vy, math.Hypot(c.Vx, c.Vz)), .36) - c.Pitch)
+		if c.Y <= floor {
+			c.Y = floor
+			c.Vy = 0
+			c.Air = false
+			c.Pitch = 0
+		}
+		return
+	}
+	c.Pitch = 0
+	if floor > 0 && c.ramp == 0 {
+		return
+	}
+	for index, b := range items {
+		k := b[0]
+		if k < 6 || k > 13 {
+			continue
+		}
+		dx, dz := []float64{0, 1, 0, -1}[(k-6)%4], []float64{-1, 0, 1, 0}[(k-6)%4]
+		u, w := c.X-float64(b[1]), c.Z-float64(b[2])
+		along := u*dx + w*dz
+		if math.Abs(u*dz-w*dx) > 5.5 || along < -6 {
+			continue
+		}
+		old := (ox-float64(b[1]))*dx + (oz-float64(b[2]))*dz
+		if c.ramp != index+1 && !(old <= -5.8 && along > old) {
+			continue
+		}
+		slope := .14
+		if k >= 10 {
+			slope = .30
+		}
+		if along < 6 {
+			c.ramp = index + 1
+			c.Y = (along + 6) * slope
+			c.Pitch = math.Atan(slope) * (dx*math.Sin(c.A) - dz*math.Cos(c.A))
+			return
+		}
+		if old < 6 {
+			c.Vy = math.Max(0, (c.Vx*dx+c.Vz*dz)*slope)
+			break
+		}
+	}
+	c.ramp = 0
+	if c.Y > .01 {
+		c.Air = true
+	} else {
+		c.Y = 0
+		c.Vy = 0
+	}
+}
+
+func (m *Room) timeLap(p *Player, c *Car, x, z float64, now time.Time) {
+	if len(m.gates) < 2 {
+		return
+	}
+	if !p.lapStart.IsZero() {
+		p.Lap = now.Sub(p.lapStart).Seconds()
+	}
+	b := m.gates[p.Next]
+	a, d, side := z-float64(b[2]), c.Z-float64(b[2]), c.X-float64(b[1])
+	if b[0]%2 == 0 {
+		a, d, side = x-float64(b[1]), c.X-float64(b[1]), c.Z-float64(b[2])
+	}
+	if math.Abs(side) > 8 || !((a > 0 && d <= 0) || (a < 0 && d >= 0)) {
+		return
+	}
+	if p.Next == 0 {
+		if !p.lapStart.IsZero() {
+			if p.Lap < 2 {
+				return
+			}
+			p.Previous = p.Lap
+			p.Laps++
+			if p.Best == 0 || p.Lap < p.Best {
+				p.Best = p.Lap
+			}
+		}
+		p.lapStart = now
+		p.Lap = 0
+	}
+	p.Next = (p.Next + 1) % len(m.gates)
 }

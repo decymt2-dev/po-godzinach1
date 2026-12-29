@@ -18,7 +18,7 @@ function switchControls(driving){
 function inputState(){
  const pressed=code=>keys.has(code)||[...touchKeys.values()].includes(code)
  const brake=pressed('KeyB'),hand=pressed('Space'),reverse=pressed('KeyS')
- if(reverse||brake||hand)locked=false
+ if((reverse||brake)&&locked){locked=false;showInputs()}
  return ((locked||pressed('KeyW'))&&!reverse&&!brake?'w':'')+(pressed('KeyA')?'a':'')+(reverse&&!brake?'s':'')+(pressed('KeyD')?'d':'')+(hand?'h':'')+(pressed('ShiftLeft')?'r':'')+(brake?'b':'')
 }
 for(const button of touch.querySelectorAll('button')){
@@ -29,7 +29,7 @@ for(const button of touch.querySelectorAll('button')){
   if(code==='lock'){locked=!locked;inputState()}
   else if(code.length===1){action=code}
   else{
-   if(['KeyW','KeyS','Space','KeyB'].includes(code))locked=false
+   if(['KeyS','KeyB'].includes(code))locked=false
    touchKeys.set(e.pointerId,code)
   }
   showInputs()

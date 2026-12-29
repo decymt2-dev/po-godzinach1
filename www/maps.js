@@ -1,6 +1,10 @@
 const choice=$('#choice'),board=$('#board'),studio=$('#studio'),pen=board.getContext('2d')
-let selected=new URLSearchParams(location.search).get('map')||'parking',draft=[],historyMap=[],tool=0,working=false
-const palette=['Pachołek','Bariera ↔','Bariera ↕','Opony','Linia','Okręgi','Gumka']
+let selected=new URLSearchParams(location.search).get('map')||'jump',draft=[],historyMap=[],tool=0,working=false
+const palette=['Pachołek','Bariera ↔','Bariera ↕','Opony','Linia','Okręgi','Rampa','Skocznia','Kontener','Rondo','Start / meta','Bramka','Gumka']
+let orientation=0
+function kind(){return [0,1,2,3,4,5,6+orientation,10+orientation,14+orientation%2,16,17+orientation%2,19+orientation%2,-1][tool]}
+function rotLabel(){let b=$('#rotate');b.disabled=![6,7,8,10,11].includes(tool);b.textContent=b.disabled?'Wybierz obiekt do obrotu':'Obróć ↻　'+(tool<=7?'↑→↓←'[orientation]:'↔↕'[orientation%2]);$('#guide').textContent=tool===10||tool===11?'Dodaj jedną metę i przynajmniej jedną bramkę. Kolejność ustawienia bramek wyznacza trasę.':tool===12?'Dotknij środka obiektu, żeby go usunąć.':'Dotknij planu, aby dodać obiekt. Zielone pole zostaw dla aut.'}
+$('#rotate').onclick=()=>{orientation=(orientation+1)%4;rotLabel()}
 async function fetchJSON(url,options){
  const r=await fetch(url,{...options,signal:AbortSignal.timeout(10000)})
  if(!r.ok)throw Error(r.status===429?'Spróbuj za kilka sekund.':r.status===400?'Sprawdź nazwę i obiekty.':'Serwer map jest niedostępny.')
@@ -44,36 +48,42 @@ $('#edit').onclick=async()=>{
 }
 $('#closeMap').onclick=()=>{studio.hidden=true}
 function drawMap(){
- pen.save();pen.scale(10,10);pen.translate(50,40);pen.fillStyle='#283547';pen.fillRect(-50,-40,100,80)
+ pen.save();pen.scale(5,5);pen.translate(100,80);pen.fillStyle='#283547';pen.fillRect(-100,-80,200,160)
  pen.fillStyle='#354559'
- for(let i=-50;i<50;i+=5)pen.fillRect(i,-40,.12,80)
- for(let i=-40;i<40;i+=5)pen.fillRect(-50,i,100,.12)
+ for(let i=-100;i<100;i+=10)pen.fillRect(i,-80,.25,160)
+ for(let i=-80;i<80;i+=10)pen.fillRect(-100,i,200,.25)
  pen.fillStyle='#445c40';pen.fillRect(-10,18,20,16);pen.fillStyle='#c6ff46';pen.font='bold 2px Arial';pen.textAlign='center';pen.fillText('START ↑',0,31)
  for(let j=0;j<3;j++){pen.fillStyle=['#b96b45','#379eff','#141822'][j];pen.fillRect(j*4-5,21,2.4,5)}
- for(let b of draft)paintItem(pen,b,true)
+ let n=0;for(let b of draft)paintItem(pen,b,true,b[0]>=19?++n:0)
  pen.restore();$('#meter').textContent=draft.length+' / 160';$('#undo').disabled=!historyMap.length
 }
-palette.forEach((name,i)=>{let b=document.createElement('button');b.textContent=name;b.onclick=()=>{tool=i;for(let el of $('#tools').children)el.classList.toggle('chosen',el===b)};$('#tools').appendChild(b);if(!i)b.click()})
+palette.forEach((name,i)=>{let b=document.createElement('button');b.textContent=name;b.onclick=()=>{tool=i;rotLabel();for(let el of $('#tools').children)el.classList.toggle('chosen',el===b)};$('#tools').appendChild(b);if(!i)b.click()})
 function checkpoint(){historyMap.push(draft.slice());if(historyMap.length>60)historyMap.shift()}
 $('#undo').onclick=()=>{if(historyMap.length)draft=historyMap.pop();drawMap()}
 $('#empty').onclick=()=>{checkpoint();draft=[];drawMap()}
 board.onpointerdown=e=>{
  e.preventDefault()
- let r=board.getBoundingClientRect(),x=Math.round((e.clientX-r.left)*100/r.width-50),z=Math.round((e.clientY-r.top)*80/r.height-40)
- if(tool===6){
-  let best=3,index=-1
+ let r=board.getBoundingClientRect(),x=Math.round((e.clientX-r.left)*200/r.width-100),z=Math.round((e.clientY-r.top)*160/r.height-80)
+ let obj=kind();if(obj===-1){
+  let best=5,index=-1
   draft.forEach(([,a,b],i)=>{let d=Math.hypot(a-x,b-z);if(d<=best){best=d;index=i}})
   if(index>=0){checkpoint();draft.splice(index,1)}
  }else{
-  if(Math.abs(x)>47||Math.abs(z)>37||(Math.abs(x)<10&&z>=18&&z<=33)){$('#guide').textContent='Zostaw wolny start i margines przy krawędzi.';return}
+  if(Math.abs(x)>97||Math.abs(z)>77||(Math.abs(x)<10&&z>=18&&z<=33)){$('#guide').textContent='Zostaw wolny start i margines przy krawędzi.';return}
+  if(obj>=6){
+    let margin=obj===16?14:obj>=17?8:6
+    if(Math.abs(x)>100-margin||Math.abs(z)>80-margin||Math.abs(x)<8+margin&&z>19-margin&&z<32+margin){$('#guide').textContent='Przesuń obiekt dalej od startu lub krawędzi.';return}
+    if((obj===17||obj===18)&&draft.some(([k])=>k===17||k===18)){$('#guide').textContent='Na mapie jest już meta. Usuń ją gumką.';return}
+  }
   if(draft.length>=160){$('#guide').textContent='Limit 160 obiektów. Użyj gumki.';return}
-  if(draft.some(([k,a,b])=>k===tool&&a===x&&b===z))return
-  checkpoint();draft.push([tool,x,z])
+  if(draft.some(([k,a,b])=>k===obj&&a===x&&b===z))return
+  checkpoint();draft.push([obj,x,z])
  }
- $('#guide').textContent='Gumką usuń obiekt, dotykając jego środka.';drawMap()
+ rotLabel();drawMap()
 }
 $('#saveTrack').onclick=async()=>{
  let title=$('#trackName').value.trim(),note=$('#note')
+ if(draft.some(([k])=>k===17||k===18)!==draft.some(([k])=>k>=19)){note.textContent='Do czasówki potrzebujesz mety i co najmniej jednej bramki.';return}
  if(title.length<2){note.textContent='Wpisz nazwę mapy (2–32 znaki).';return}
  $('#saveTrack').disabled=true;note.textContent='Zapisuję na serwerze…'
  try{

@@ -1,26 +1,26 @@
-<!doctype html><html lang="pl"><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><link rel="stylesheet" href="touch.css?v=3"><title>Po godzinach • ONLINE</title>
+<!doctype html><html lang="pl"><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><link rel="stylesheet" href="touch.css?v=4"><title>Po godzinach • ONLINE</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#142332;color:white;font:16px Arial;overflow:hidden}canvas{display:block}
 header,footer,#info,#start,#hint{position:fixed;z-index:2}header,footer,#info,#hint{background:#101929e6;border-radius:9px;padding:13px 18px;font-weight:bold}
 header{left:22px;top:22px;font-style:italic}b,em{color:#c6ff46}#info{right:22px;top:22px;text-align:right;line-height:1.55}footer,#hint{bottom:20px;left:50%;transform:translateX(-50%);white-space:nowrap;font-size:14px}#hint{bottom:74px;color:#c6ff46}
 #start{inset:0;background:linear-gradient(90deg,#091320ee,transparent 80%);display:flex;align-items:center;padding:7vw}small{letter-spacing:3px;color:#c6ff46;font-weight:900}h1{font:bold italic 7vw/.86 Arial;letter-spacing:-.06em;margin:24px 0}input,button{padding:16px;border:0;border-radius:6px;font:bold 16px Arial}button{background:#c6ff46;cursor:pointer}input{width:195px}p{line-height:1.6}#labels span{position:fixed;background:#142232da;padding:4px 8px;border-radius:6px;font:bold 12px Arial;transform:translate(-50%,-100%);pointer-events:none}
 </style>
-<header>PO GODZINACH &nbsp; <b>ONLINE / 03</b></header><div id=info>Łączenie…</div><div id=labels></div>
+<header>PO GODZINACH &nbsp; <b>ONLINE / 04</b></header><div id=info>Łączenie…</div><div id=labels></div>
 <div id=hint hidden></div><footer>WASD · ruch &nbsp; Q / R · obrót &nbsp; SHIFT · bieg &nbsp; E · wsiądź &nbsp; J / K · cios / kopnięcie &nbsp; F · gest</footer>
 <div id="start"><form>
-<small>ONLINE　/　0.3</small><h1>PO<br><em>GODZINACH</em></h1>
+<small>ONLINE　/　0.4</small><h1>PO<br><em>GODZINACH</em></h1>
 <label for="nick">Twój nick</label><input id="nick" required maxlength="14" placeholder="Kierowca">
 <div class="between"><label for="choice">Wybierz mapę</label><button type="button" class="link" id="refresh">Odśwież ↻</button></div>
 <select id="choice"><option value="parking">Parking • Klasyk</option></select>
 <div class="row"><button id="join">GRAJ ↗</button><button type="button" id="edit">Edytuj</button><button type="button" id="share">Kopiuj link</button></div>
-<p id="err" role="status">Każda mapa to osobny pokój dla 10 osób.</p></form></div>
-<button id="back">MAPY</button>
+<div class="between"><label for="quality">Grafika</label><select id="quality"><option value="auto">Automatyczna</option><option value="lite">Płynność</option><option value="high">Jakość</option></select></div><p id="err" role="status">Każda mapa to osobny pokój dla 10 osób.</p></form></div>
+<div id="race" hidden></div><button id="back">MAPY</button>
 <section id="studio" hidden>
 <div class="studioInner">
-<div><div class="between"><small>EDYTOR　/　100 × 80 m</small><button class="link" id="closeMap">Wróć ✕</button></div>
+<div><div class="between"><small>EDYTOR　/　200 × 160 m</small><button class="link" id="closeMap">Wróć ✕</button></div>
 <canvas id="board" width="1000" height="800"></canvas></div>
 <div class="side"><label for="trackName">Nazwa nowej mapy</label><input id="trackName" maxlength="32" placeholder="Np. Zakręty Rafała">
-<div id="tools"></div>
+<div id="tools"></div><button id="rotate">Obróć ↻</button>
 <div class="row"><button id="undo">Cofnij</button><button id="empty">Wyczyść</button><span id="meter"></span></div>
 <p id="guide">Dotknij planu, aby dodać obiekt. Zielone pole zostaw dla aut.</p>
 <button id="saveTrack">Zapisz jako nową mapę</button>
@@ -33,4 +33,4 @@ header{left:22px;top:22px;font-style:italic}b,em{color:#c6ff46}#info{right:22px;
 <div class="left car"><button class="arrow" data-key="KeyA">◀</button><button class="arrow" data-key="KeyD">▶</button></div>
 <button class="car auto short" data-key="lock">AUTO • OFF</button>
 <div class="right car"><div class="stack"><button class="short" data-key="KeyS">COFAJ</button><button data-key="Space">RĘCZNY</button></div><button class="stop" data-key="KeyB">STOP</button><button class="gas" data-key="KeyW">GAZ</button></div>
-</div><script src=three.min.js></script><script src=models.js></script><script src=play.js?v=3></script><script src=mobile.js></script><script src=maps.js></script></html>
+</div><script src=three.min.js></script><script src=models.js?v=4></script><script src=course.js></script><script src=play.js?v=4></script><script src=mobile.js?v=4></script><script src=maps.js?v=4></script></html>

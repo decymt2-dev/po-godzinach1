@@ -114,3 +114,68 @@ func TestTracks(t *testing.T) {
 		t.Fatal("barrier")
 	}
 }
+
+func TestFlightAndTimer(t *testing.T) {
+	m := room(layouts["jump"])
+	p := &Player{ID: 1, Car: 0, k: "w", last: time.Now()}
+	m.players["test"] = p
+	m.cars[0].Driver = 1
+	c := &m.cars[0]
+	peak := 0.
+	landed := false
+	for i := 0; i < 296; i++ {
+		m.step()
+		if c.Y > peak {
+			peak = c.Y
+		}
+		if peak > 3 && c.Y == 0 {
+			landed = true
+		}
+	}
+	t.Logf("peak %.2fm, landed %t, next gate %d, z %.2f", peak, landed, p.Next, c.Z)
+	if peak < 4 || !landed || p.Next != 2 {
+		t.Fatal("flight")
+	}
+	now := time.Now()
+	p.Next = 0
+	p.lapStart = time.Time{}
+	cross := func(index, sec int) {
+		b := m.gates[index]
+		x, z := float64(b[1]), float64(b[2])
+		c.X = x + .1
+		c.Z = z + .1
+		m.timeLap(p, c, x-.1, z-.1, now.Add(time.Duration(sec)*time.Second))
+	}
+	cross(0, 0)
+	cross(2, 1)
+	cross(0, 3)
+	if p.Laps != 0 || p.Next != 1 {
+		t.Fatal("skipped gate")
+	}
+	for j := 1; j < len(m.gates); j++ {
+		cross(j, j+4)
+	}
+	cross(0, 12)
+	if p.Laps != 1 || p.Previous != 12 || p.Best != 12 {
+		t.Fatal("lap time")
+	}
+}
+func TestHandbrake(t *testing.T) {
+	run := func(key string) float64 {
+		m := room(layouts["open"])
+		p := &Player{ID: 1, Car: 1, k: key, last: time.Now()}
+		m.players["x"] = p
+		c := &m.cars[1]
+		c.Driver = 1
+		c.Vz = -18
+		for i := 0; i < 35; i++ {
+			m.step()
+		}
+		return math.Abs(c.Vx*math.Cos(c.A) + c.Vz*math.Sin(c.A))
+	}
+	normal, slide := run("wd"), run("wdh")
+	t.Log("lateral m/s", normal, slide)
+	if slide < normal*1.6 {
+		t.Fatal("insufficient rotation")
+	}
+}
