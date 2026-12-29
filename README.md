@@ -1,14 +1,14 @@
-# Po godzinach 0.2
+# Po godzinach 0.3
 
 [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/decymt2-dev/po-godzinach1)
 
 Powyższy przycisk tworzy własny serwer. Do gry użyj adresu działającej usługi onrender.com.
 
-Wspólny parking dla 10 graczy. Trzy auta, widok 3D i zapasowy widok z góry. Kod klienta i grafika są w www. Folder Modele zawiera dodatkowe eksporty GLB. Gra buduje uproszczone modele w models.js.
+Osobny parking dla 10 graczy na każdej mapie. Trzy auta, widok 3D i zapasowy widok z góry. Kod klienta i grafika są w www. Folder Modele zawiera dodatkowe eksporty GLB. Gra buduje uproszczone modele w models.js.
 
 ## Serwer
 
-Render Blueprint korzysta z render.yaml w katalogu głównym. Jeden proces obsługuje wspólny świat w pamięci. Przy ustawionym PORT aplikacja udostępnia grę pod głównym adresem usługi. Każdy z adresem może wejść, bez konta ani hasła. Używaj pseudonimu. Stan znika po restarcie i uśpieniu. W trybie lokalnym bez PORT polecenie go run main.go uruchamia serwer LAN na porcie 8765 i wypisuje adresy.
+Render Blueprint korzysta z render.yaml w katalogu głównym. Jeden proces obsługuje wspólny świat w pamięci. Przy ustawionym PORT aplikacja udostępnia grę pod głównym adresem usługi. Każdy z adresem może wejść, bez konta ani hasła. Używaj pseudonimu. Stan jazdy znika po restarcie i uśpieniu. Mapy są publiczne i zapisują się w Supabase jako nowe kopie. Wybierz mapę, naciśnij Edytuj, nadaj nazwę i rozstaw do 160 obiektów. Bariery i opony mają kolizje. Pachołki i linie są znacznikami. Przycisk Kopiuj link kieruje do danej mapy. W trybie lokalnym bez PORT polecenie go run main.go uruchamia serwer LAN na porcie 8765 i wypisuje adresy.
 
 ## Sterowanie
 

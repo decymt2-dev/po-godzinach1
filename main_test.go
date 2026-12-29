@@ -11,9 +11,11 @@ import (
 )
 
 func TestParking(t *testing.T) {
-	players = map[string]*Player{}
+	m := room(layouts["parking"])
+	rooms = map[string]*Room{"parking": m}
+	players, cars := m.players, &m.cars
 	seq = 0
-	cars = [3]Car{{X: -4, Z: 24}, {Z: 24}, {X: 4, Z: 24}}
+	*cars = [3]Car{{X: -4, Z: 24}, {Z: 24}, {X: 4, Z: 24}}
 	server := httptest.NewServer(http.HandlerFunc(state))
 	defer server.Close()
 	tokens := map[string]string{}
@@ -89,4 +91,26 @@ func TestParking(t *testing.T) {
 		t.Fatal("disconnection")
 	}
 	t.Log("brake, exit, combat, timeout passed")
+}
+
+func TestTracks(t *testing.T) {
+	for id, layout := range presets() {
+		if !valid(layout) {
+			t.Fatal(id)
+		}
+	}
+	if valid(Track{"", "Spawn", [][3]int{{1, 0, 24}}}) {
+		t.Fatal("spawn")
+	}
+	a, b := room(layouts["slalom"]), room(layouts["open"])
+	a.players["a"] = &Player{ID: 1, Car: -1, Z: 27, last: time.Now()}
+	a.action(a.players["a"], "e")
+	if a.cars[1].Driver != 1 || b.cars[1].Driver != 0 {
+		t.Fatal("rooms")
+	}
+	x, z, vx, vz := 0., 1.4, 0., -12.
+	collide(&x, &z, 1.18, [][3]int{{1, 0, 0}}, &vx, &vz)
+	if vz <= 0 || z < 1.57 {
+		t.Fatal("barrier")
+	}
 }

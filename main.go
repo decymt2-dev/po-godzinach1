@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"crypto/rand"
 	"embed"
 	"encoding/hex"
@@ -13,17 +14,19 @@ import (
 	"os"
 	"os/exec"
 	"runtime"
+	"sort"
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 )
 
 //go:embed www
 var files embed.FS
 
 type Input struct {
-	Token, Name, K, Action string
-	Yaw                    float64
+	Token, Name, K, Action, Map string
+	Yaw                         float64
 }
 type Player struct {
 	ID, Car, HP, Hits       int
@@ -40,14 +43,13 @@ type Car struct {
 	handTime               float64
 }
 
-var cars = [3]Car{{X: -4, Z: 24}, {Z: 24}, {X: 4, Z: 24}}
-var players = map[string]*Player{}
 var lock sync.Mutex
 var seq int
 
 func key() string               { b := make([]byte, 12); rand.Read(b); return hex.EncodeToString(b) }
 func capv(x, m float64) float64 { return math.Min(m, math.Max(-m, x)) }
-func leave(p *Player) {
+func (m *Room) leave(p *Player) {
+	cars := &m.cars
 	if p.Car >= 0 {
 		c := &cars[p.Car]
 		c.Driver = 0
@@ -56,7 +58,8 @@ func leave(p *Player) {
 		p.Car = -1
 	}
 }
-func action(p *Player, s string) {
+func (m *Room) action(p *Player, s string) {
+	cars, players := &m.cars, m.players
 	if p.Down > 0 {
 		return
 	}
@@ -64,7 +67,7 @@ func action(p *Player, s string) {
 		if p.Car >= 0 {
 			c := cars[p.Car]
 			if math.Hypot(c.Vx, c.Vz) < 1.5 {
-				leave(p)
+				m.leave(p)
 			}
 			return
 		}
@@ -119,10 +122,19 @@ func action(p *Player, s string) {
 func tick() {
 	lock.Lock()
 	defer lock.Unlock()
+	for id, m := range rooms {
+		m.step()
+		if len(m.players) == 0 {
+			delete(rooms, id)
+		}
+	}
+}
+func (m *Room) step() {
+	cars, players := &m.cars, m.players
 	const dt = 1. / 60
 	for id, p := range players {
 		if time.Since(p.last) > 8*time.Second {
-			leave(p)
+			m.leave(p)
 			delete(players, id)
 			continue
 		}
@@ -171,6 +183,7 @@ func tick() {
 				p.Z = c.Z + u*sn + v*cs
 			}
 		}
+		collide(&p.X, &p.Z, .34, m.track.Items, nil, nil)
 	}
 	for i := range cars {
 		c := &cars[i]
@@ -248,6 +261,7 @@ func tick() {
 				b.Z -= z * f
 			}
 		}
+		collide(&c.X, &c.Z, 1.18, m.track.Items, &c.Vx, &c.Vz)
 		if math.Abs(c.X) > 47.4 {
 			c.X = capv(c.X, 47.4)
 			c.Vx *= -.36
@@ -276,6 +290,24 @@ func state(w http.ResponseWriter, r *http.Request) {
 	}
 	lock.Lock()
 	defer lock.Unlock()
+	if in.Map == "" {
+		in.Map = "parking"
+	}
+	layout, ok := layouts[in.Map]
+	if !ok {
+		w.WriteHeader(404)
+		return
+	}
+	m := rooms[in.Map]
+	if m == nil {
+		if len(rooms) >= 64 {
+			w.WriteHeader(429)
+			return
+		}
+		m = room(layout)
+		rooms[in.Map] = m
+	}
+	players, cars := m.players, &m.cars
 	p := players[in.Token]
 	if p == nil {
 		if len(players) >= 10 {
@@ -294,7 +326,7 @@ func state(w http.ResponseWriter, r *http.Request) {
 	p.last = time.Now()
 	p.k = in.K
 	p.A = math.Mod(in.Yaw, 2*math.Pi)
-	action(p, in.Action)
+	m.action(p, in.Action)
 	list := []*Player{}
 	for _, q := range players {
 		list = append(list, q)
@@ -318,6 +350,16 @@ func main() {
 	mux := http.NewServeMux()
 	mux.Handle(path, http.StripPrefix(path, http.FileServer(http.FS(root))))
 	mux.HandleFunc(path+"state", state)
+	mux.HandleFunc(path+"maps", mapsAPI)
+	go func() {
+		for {
+			restore()
+			if loaded {
+				return
+			}
+			time.Sleep(15 * time.Second)
+		}
+	}()
 	ln, err := net.Listen("tcp4", ":"+port)
 	if err != nil {
 		fmt.Println(err)
@@ -357,4 +399,241 @@ func main() {
 		}
 	})}
 	server.Serve(ln)
+}
+
+type Track struct {
+	ID    string   `json:"id"`
+	Title string   `json:"title"`
+	Items [][3]int `json:"items"`
+}
+type Room struct {
+	players map[string]*Player
+	cars    [3]Car
+	track   Track
+}
+
+func room(t Track) *Room {
+	return &Room{track: t, players: map[string]*Player{}, cars: [3]Car{{X: -4, Z: 24}, {Z: 24}, {X: 4, Z: 24}}}
+}
+
+var layouts = presets()
+var rooms = map[string]*Room{}
+var order = []string{"parking", "slalom", "eight", "port", "open"}
+
+func presets() map[string]Track {
+	out := map[string]Track{}
+	for i, name := range []string{"Parking • Klasyk", "Slalom • Sprint", "Ósemka • Drift", "Port • Labirynt", "Pusta płyta"} {
+		id := []string{"parking", "slalom", "eight", "port", "open"}[i]
+		t := Track{id, name, [][3]int{}}
+		add := func(k, x, z int) { t.Items = append(t.Items, [3]int{k, x, z}) }
+		loop := func(cx, cz, r, n, k int) {
+			for j := 0; j < n; j++ {
+				a := 2 * math.Pi * float64(j) / float64(n)
+				add(k, cx+int(math.Round(float64(r)*math.Cos(a))), cz+int(math.Round(float64(r)*math.Sin(a))))
+			}
+		}
+		switch i {
+		case 0:
+			for _, x := range []int{-21, 0, 21} {
+				add(5, x, 0)
+				loop(x, 0, 4, 12, 0)
+			}
+		case 1:
+			for j := 0; j < 7; j++ {
+				x := j*12 - 36
+				for _, z := range []int{-18, 8} {
+					shift := j%2*10 - 5
+					add(0, x, z+shift-4)
+					add(0, x, z+shift+4)
+					add(4, x, z+shift)
+				}
+			}
+			for x := -30; x <= 30; x += 5 {
+				add(1, x, -5)
+			}
+		case 2:
+			for _, x := range []int{-16, 16} {
+				add(5, x, -5)
+				loop(x, -5, 6, 14, 3)
+				loop(x, -5, 22, 32, 0)
+			}
+		case 3:
+			for j := -3; j <= 3; j++ {
+				x := j * 11
+				for z := -29; z <= 26; z += 5 {
+					if (j%2 == 0 && z < 10) || (j%2 != 0 && z > -15) {
+						add(2, x, z)
+					}
+				}
+				add(3, x, -32)
+				add(0, x, 14)
+			}
+		}
+		out[id] = t
+	}
+	return out
+}
+func valid(t Track) bool {
+	if t.Items == nil || len(t.Items) > 160 || len([]rune(strings.TrimSpace(t.Title))) < 2 || len([]rune(t.Title)) > 32 || strings.IndexFunc(t.Title, unicode.IsControl) >= 0 {
+		return false
+	}
+	for _, b := range t.Items {
+		if b[0] < 0 || b[0] > 5 || b[1] < -47 || b[1] > 47 || b[2] < -37 || b[2] > 37 || (b[1] > -10 && b[1] < 10 && b[2] >= 18 && b[2] <= 33) {
+			return false
+		}
+	}
+	return true
+}
+func collide(x, z *float64, r float64, items [][3]int, vx, vz *float64) {
+	for _, b := range items {
+		if b[0] < 1 || b[0] > 3 {
+			continue
+		}
+		w, d := 2.5, .4
+		if b[0] == 2 {
+			w, d = d, w
+		}
+		if b[0] == 3 {
+			w, d = .62, .62
+		}
+		u, v := *x-float64(b[1]), *z-float64(b[2])
+		a, c := w+r-math.Abs(u), d+r-math.Abs(v)
+		if a <= 0 || c <= 0 {
+			continue
+		}
+		if a < c {
+			*x += math.Copysign(a, u)
+			if vx != nil && *vx*u < 0 {
+				*vx *= -.24
+			}
+		} else {
+			*z += math.Copysign(c, v)
+			if vz != nil && *vz*v < 0 {
+				*vz *= -.24
+			}
+		}
+	}
+}
+
+const publicKey = "sb_publishable_z_0ytw4i0sQNzEp9HbRRHw_7HVOKdr8"
+
+var endpoint = "https://qlddcsszegldysdzfxbl.supabase.co/rest/v1/tracks"
+var client = &http.Client{Timeout: 6 * time.Second}
+var writes sync.Mutex
+var loaded bool
+var nextSave time.Time
+
+func store(method, query string, body []byte) (*http.Response, error) {
+	req, err := http.NewRequest(method, endpoint+query, bytes.NewReader(body))
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("apikey", publicKey)
+	req.Header.Set("Content-Type", "application/json")
+	res, err := client.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	if res.StatusCode >= 300 {
+		res.Body.Close()
+		return nil, fmt.Errorf("database status %d", res.StatusCode)
+	}
+	return res, nil
+}
+func restore() {
+	writes.Lock()
+	defer writes.Unlock()
+	if loaded {
+		return
+	}
+	for page := 0; page < 10; page++ {
+		res, err := store("GET", fmt.Sprintf("?select=id,title,items&order=created_at.asc&limit=500&offset=%d", page*500), nil)
+		if err != nil {
+			fmt.Println("maps:", err)
+			return
+		}
+		var list []Track
+		err = json.NewDecoder(res.Body).Decode(&list)
+		res.Body.Close()
+		if err != nil {
+			return
+		}
+		lock.Lock()
+		for _, t := range list {
+			if _, ok := layouts[t.ID]; !ok && len(t.ID) == 24 && valid(t) {
+				layouts[t.ID] = t
+				order = append(order, t.ID)
+			}
+		}
+		lock.Unlock()
+		if len(list) < 500 {
+			break
+		}
+	}
+	loaded = true
+}
+func mapsAPI(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store")
+	if r.Method == "GET" {
+		lock.Lock()
+		if id := r.URL.Query().Get("id"); id != "" {
+			t, ok := layouts[id]
+			lock.Unlock()
+			if !ok {
+				w.WriteHeader(404)
+				return
+			}
+			json.NewEncoder(w).Encode(t)
+			return
+		}
+		type summary struct {
+			ID, Title string
+			Online    int
+		}
+		out := []summary{}
+		for _, k := range order {
+			n := 0
+			if m := rooms[k]; m != nil {
+				n = len(m.players)
+			}
+			out = append(out, summary{k, layouts[k].Title, n})
+		}
+		lock.Unlock()
+		if len(out) > 5 {
+			sort.SliceStable(out[5:], func(i, j int) bool { return out[i+5].Online > out[j+5].Online })
+		}
+		json.NewEncoder(w).Encode(out)
+		return
+	}
+	var t Track
+	if r.Method != "POST" || r.Header.Get("X-Game") != "1" || json.NewDecoder(http.MaxBytesReader(w, r.Body, 8192)).Decode(&t) != nil || !valid(t) {
+		w.WriteHeader(400)
+		return
+	}
+	if !writes.TryLock() {
+		w.WriteHeader(429)
+		return
+	}
+	defer writes.Unlock()
+	if time.Now().Before(nextSave) {
+		w.WriteHeader(429)
+		return
+	}
+	nextSave = time.Now().Add(2 * time.Second)
+	t.ID = key()
+	t.Title = strings.TrimSpace(t.Title)
+	data, _ := json.Marshal(t)
+	res, err := store("POST", "", data)
+	if err != nil {
+		fmt.Println("save:", err)
+		w.WriteHeader(503)
+		return
+	}
+	res.Body.Close()
+	lock.Lock()
+	layouts[t.ID] = t
+	order = append(order, t.ID)
+	lock.Unlock()
+	w.Write(data)
 }
