@@ -1,5 +1,5 @@
 const choice=$('#choice'),board=$('#board'),studio=$('#studio'),pen=board.getContext('2d')
-let selected=new URLSearchParams(location.search).get('map')||'dusk',draft=[],historyMap=[],tool=0,working=false
+let selected=new URLSearchParams(location.search).get('map')||'marki',draft=[],historyMap=[],tool=0,working=false
 const palette=['Pachołek','Bariera ↔','Bariera ↕','Opony','Linia','Okręgi','Rampa','Skocznia','Kontener','Rondo','Start / meta','Bramka','Gumka']
 let orientation=0
 function kind(){return [0,1,2,3,4,5,6+orientation,10+orientation,14+orientation%2,16,17+orientation%2,19+orientation%2,-1][tool]}
@@ -32,11 +32,16 @@ async function refresh(){
   }
   choice.value=selected
   if(!choice.value){choice.selectedIndex=0;$('#err').textContent='Nie znaleziono mapy. Odśwież listę po uruchomieniu serwera.'}
-  else $('#err').textContent='Wybierz tę samą mapę co znajomi lub wyślij im link.'
+  else mapStatus()
  }catch(e){$('#err').textContent=e.message}
- finally{working=false;choice.disabled=$('#join').disabled=$('#edit').disabled=false}
+ finally{working=false;choice.disabled=$('#join').disabled=false;$('#edit').disabled=choice.value==='marki'}
 }
-choice.onchange=()=>remember(choice.value)
+function mapStatus(){
+ let here=choice.value==='marki'
+ $('#cityCredit').hidden=!here;$('#edit').disabled=here
+ $('#err').textContent=(here?'Start przy ALDI. Dotknij minimapy, żeby zobaczyć miasto. ':'')+'Ranking jest publiczny. Użyj pseudonimu.'
+}
+choice.onchange=()=>{remember(choice.value);mapStatus()}
 $('#share').onclick=async()=>{let u=mapLink(choice.value);try{await navigator.clipboard.writeText(u);$('#err').textContent='Link do mapy skopiowany.'}catch{prompt('Skopiuj link do mapy',u)}}
 $('#refresh').onclick=refresh
 $('#back').onclick=()=>{releaseAll();location.assign(mapLink(selected))}
@@ -103,7 +108,25 @@ $('form').onsubmit=async e=>{
  $('#nick').blur();$('#join').disabled=true;$('#err').textContent='Wczytuję trasę…'
  try{
   let track=await fetchJSON('maps?id='+encodeURIComponent(choice.value))
+  if(track.id==='marki'&&!city)startCity(await fetchJSON('marki.json'))
   remember(track.id);installMap(track.items);setEvening(cycle.value==='night');poll()
  }catch(e){$('#err').textContent=e.message;$('#join').disabled=false}
 }
 refresh()
+$('#returnRank').onclick=()=>$('#leaders').close()
+$('#ranking').onclick=async()=>{
+ const list=$('#scores'),key=choice.value
+ $('#boardTitle').textContent=choice.selectedOptions[0]?.textContent.split('　')[0]||'Ranking'
+ list.textContent='Wczytuję…';$('#leaders').showModal()
+ try{
+  let res=await fetchJSON('ranking?map='+encodeURIComponent(key))
+  list.replaceChildren()
+  if(!res.length)list.textContent='Jeszcze bez wyników. Zdobądź pierwsze punkty w drifcie.'
+  for(let row of res){
+   const li=document.createElement('li'),points=document.createElement('b'),model=document.createElement('div')
+   points.textContent=row.points.toLocaleString('pl-PL')+' pkt'
+   model.textContent=names[row.model]
+   li.append(points,document.createTextNode(row.nick),model);list.append(li)
+  }
+ }catch{list.textContent='Nie udało się odczytać rankingu. Spróbuj ponownie.'}
+}

@@ -120,6 +120,7 @@ function setEvening(on){
  if(!on)return
  scene.background.setHex(0x111931);scene.fog=new T.FogExp2(0x202c49,.009)
  hemi.color.setHex(0xb7caff);hemi.intensity=.81;sun.color.setHex(0xa2c8ff);sun.intensity=.73
+ if(city)return
  const town=group(scene)
  for(let s of [-1,1]){
   for(let x=-90;x<=90;x+=18){
@@ -144,10 +145,11 @@ function repaint(o,hex){
  o.hex=hex
  for(const m of o.coats){m.color.set(hex);m.emissive.set(hex)}
 }
-function makeCar(i,hex=hexColor(i)){
+function makeCar(i,hex=hexColor(i),style=0,drop=0,wing=false){
+ const variant=i*5+style
  const L=lengths[i]
- if(!templates[i]){
-  let shell=car(i);scene.remove(shell)
+ if(!templates[variant]){
+  let shell=car(i,style);scene.remove(shell)
   for(let w of shell.userData.wheels)wheelBatch(w)
   shell.userData={}
   wheelBatch(shell,p=>!!p.material.envMap||p.material===mat(paints[i]))
@@ -157,13 +159,13 @@ function makeCar(i,hex=hexColor(i)){
    const p=plate.getContext('2d');p.fillStyle='#0d1321';p.fillRect(0,0,256,56)
    p.fillStyle='#f8fafc';p.fillRect(4,4,248,48);p.fillStyle='#1749ac';p.fillRect(4,4,28,48)
    p.fillStyle='#fff';p.font='bold 14px Arial';p.fillText('PL',9,46)
-   p.fillStyle='#11151c';p.font='bold 42px Arial';p.fillText(['PO XV70','PO AU15','PO B6','PO 350Z','PO E36','PO A4','PO LEON'][i],43,43)
+   p.fillStyle='#11151c';p.font='bold 42px Arial';p.fillText(['PO XV70','PO AU15','PO B6','PO 350Z','PO E36','PO A4','PO LEON','PO E210','PO RAV4'][i],43,43)
    let tex=new T.CanvasTexture(plate);tex.colorSpace=T.SRGBColorSpace
    put(shell,new T.Mesh(new T.PlaneGeometry(.54,.124),new T.MeshBasicMaterial({map:tex})),0,plateY[i],L+.03)
   }
-  templates[i]=shell
+  templates[variant]=shell
  }
- let o=group(scene);o.kind=i;o.body=templates[i].clone();o.add(o.body)
+ let o=group(scene);o.kind=i;o.body=templates[variant].clone();o.add(o.body)
  o.userData.wheels=o.body.children.filter(p=>p.isGroup)
  o.rotation.order='YXZ'
  o.proxy=group(o);o.proxy.visible=false
@@ -179,7 +181,7 @@ function makeCar(i,hex=hexColor(i)){
  o.light.visible=o.flash.visible=false
  for(let s of [-1,1]){
   let y=lampY[i],w=specs[i][1]
-  const x=[.387,.364,.396,.44,.385,.48,.393][i]
+  const x=[.387,.364,.396,.44,.385,.48,.393,.278,.303][i]
   rod(o,o.stop,[s*(x+.066),y-.049,L+.031],[s*(w*.82),y-.025,L+.031],.014)
   if([2,4,5,6].includes(i))for(let f of [.433,.621])cyl(o.light,ice,s*f,.673,-L-.063,.062,.015,16).rotation.x=pi/2
   else box(o.light,ice,s*.56,.682,-L-.058,.368,.045,.02).rotation.z=s*.15
@@ -188,8 +190,15 @@ function makeCar(i,hex=hexColor(i)){
   box(o.flash,amber,s*.719,.654,-L-.076,.076,.041,.013)
  }
  batch(o.light);batch(o.flash)
- let hatch=i===1||i===6
+ let hatch=i===1||i>=6
  box(o,o.stop,0,hatch?specs[i][2]-.067:deck[i]+.075,hatch?specs[i][5]+.19:specs[i][6]-.043,.368,.018,.02);batch(o)
+ if(wing){
+  let y=hatch?specs[i][2]+.086:deck[i]+.18,z=hatch?specs[i][5]:L-.188
+  for(let side of [-1,1])box(o,black,.491*side,y-.073,z,.041,.163,.093)
+  box(o,black,0,y,z,1.56,.04,.205).rotation.x=-.14
+ }
+ for(let part of o.children)part.position.y-=drop/100
+ for(let wheel of o.userData.wheels)wheel.position.y+=drop/100
  o.beam=put(o,new T.Mesh(new T.PlaneGeometry(8,19),pool),0,.05,-L-6.65);o.beam.rotation.x=-pi/2;o.beam.visible=false
  let sh=new T.MeshBasicMaterial({color:0x060b16,transparent:true,opacity:.53,depthWrite:false})
  o.ground=put(scene,new T.Mesh(new T.CircleGeometry(1,28),sh));o.ground.rotation.order='YXZ';o.ground.rotation.x=-pi/2;o.ground.scale.set(1.17,L+.22,1)
@@ -197,13 +206,13 @@ function makeCar(i,hex=hexColor(i)){
 }
 function dropCar(o){
  scene.remove(o,o.ground);o.ground.material.dispose();o.ground.geometry.dispose();o.stop.dispose();o.coats.forEach(m=>m.dispose())
- for(let p of o.children)if(p!==o.body)p.traverse(x=>{if(x.geometry)x.geometry.dispose()})
+ for(let p of o.children)if(p!==o.body)p.traverse(x=>{if(x.geometry&&x.geometry!==cube)x.geometry.dispose()})
 }
 function syncCars(){
  let old=new Map(autos.map(o=>[o.serial,o]));autos.length=0
  for(let c of cars){
   let o=old.get(c.ID)
-  if(!o){o=makeCar(c.Model,c.Paint||hexColor(c.Model));o.serial=c.ID;o.position.set(c.X,c.Y,c.Z);o.rotation.y=-c.A}
+  if(!o){o=makeCar(c.Model,c.Paint||hexColor(c.Model),c.Rim,c.Drop,c.Wing);o.serial=c.ID;o.position.set(c.X,c.Y,c.Z);o.rotation.y=-c.A}
   old.delete(c.ID);autos.push(o)
  }
  for(let o of old.values())dropCar(o)
@@ -225,13 +234,28 @@ for(let hex of ['#46291e','#101217','#a3acb7','#f4f4ef','#cf1b29','#ef7018','#e5
 }
 try{model.value=localStorage.getItem('pg-model')||'0'}catch{}
 if(!model.value)model.value='0'
+const rims=$('#rims'),lower=$('#lower'),wingOpt=$('#wing')
+function mods(){return {Rim:+rims.value,Drop:+lower.value,Wing:wingOpt.checked}}
+function preview(){
+ if(online)return
+ if(autos.length)dropCar(autos.pop())
+ autos.push(makeCar(+model.value,paintInput.value,+rims.value,+lower.value,wingOpt.checked))
+ $('#dropLabel').textContent=lower.value+' cm'
+}
+for(let el of [rims,lower,wingOpt])el.onchange=()=>{
+ preview();try{localStorage.setItem('tune7-'+model.value,JSON.stringify(mods()))}catch{}
+}
+lower.oninput=()=>$('#dropLabel').textContent=lower.value+' cm'
 model.onchange=()=>{
  if(online)return
  if(autos.length)dropCar(autos.pop())
  let hex=customPaint.get(model.value)
  try{hex=hex||localStorage.getItem('pg-color-'+model.value)}catch{}
  paintInput.value=hex||hexColor(+model.value)
- autos.push(makeCar(+model.value,paintInput.value));applyColor(false)
+ let pref={}
+ try{pref=JSON.parse(localStorage.getItem('tune7-'+model.value)||'{}')}catch{}
+ rims.value=pref.Rim||0;lower.value=pref.Drop||0;wingOpt.checked=!!pref.Wing
+ preview();applyColor(false)
  try{localStorage.setItem('pg-model',model.value)}catch{}
 }
 let token='',id=0,players=[],cars=[],me,keys=new Set(),action='',yaw=0,orbit=0,online=false,last=0,avatars=new Map(),mode=-2
@@ -247,7 +271,7 @@ onkeyup=e=>keys.delete(e.code);onblur=()=>{keys.clear();action=''}
 let held=k=>+keys.has('Key'+k)
 async function poll(){
 let K=inputState()
-let body=JSON.stringify({Model:+model.value,Paint:paintInput.value,Night:evening,Map:selected,Token:token,Name:$('#nick').value,K,Action:action||signals.shift(),Yaw:yaw});action=''
+let body=JSON.stringify({...mods(),Model:+model.value,Paint:paintInput.value,Night:evening,Map:selected,Token:token,Name:$('#nick').value,K,Action:action||signals.shift(),Yaw:yaw});action=''
 try{
 let sent=performance.now();let r=await fetch('state',{method:'POST',headers:{'X-Game':'1'},body,signal:AbortSignal.timeout(2500)})
 if(!r.ok)throw Error(r.status===429?'Parking pełny':'Brak połączenia')
@@ -322,7 +346,7 @@ o.body.visible=!far;o.proxy.visible=far
 o.beam.visible=c.Lights&&!c.Air&&distance<50
 o.light.visible=c.Lights;o.flash.visible=c.Hazard&&Math.floor((performance.now()-timeOffset)/410)%2===0
 
-let px=T.MathUtils.clamp(c.X+age*c.Vx,-97.4,97.4),pz=T.MathUtils.clamp(c.Z+age*c.Vz,-77.4,77.4)
+let px=c.X+age*c.Vx,pz=c.Z+age*c.Vz;if(!city){px=T.MathUtils.clamp(px,-97.4,97.4);pz=T.MathUtils.clamp(pz,-77.4,77.4)}
 o.position.lerp(v(px,Math.max(0,c.Y+age*c.Vy),pz),f)
 o.rotation.y+=(-c.A-age*c.Spin-o.rotation.y)*f
 o.rotation.x+=(c.Pitch-o.rotation.x)*f
@@ -356,7 +380,7 @@ if(driving){
 let d=driving?(camera.aspect<.8?9.2:7.5):4.6
 camera.position.set(pos.x-d*Math.sin(angle),driving?3.65+pos.y*.86:2.52,pos.z+d*Math.cos(angle))
 camera.lookAt(pos.x+Math.sin(angle)*2,driving?1.02+pos.y*.83:.95,pos.z-2*Math.cos(angle))
-camera.updateMatrixWorld()
+camera.updateMatrixWorld();if(city)city.update(pos,angle,t)
 for(let p of players){let o=avatars.get(p.ID),l=o.label,q=(p.Car>=0?autos[p.Car]:o).position.clone();q.y+=2.02;q.project(camera);if(p.ID===id){l.hidden=true;continue}l.hidden=q.z>1||q.z<0||Math.abs(q.x)>1;let caption=(p.Name||'Gracz')+' · '+(p.Car>=0?Math.floor(p.Score)+' pkt':p.HP+' HP');if(!l.hidden&&l.textContent!==caption)l.textContent=caption;if(l.hidden)continue;l.style.left=(q.x+1)*50+'%';l.style.top=(1-q.y)*50+'%'}
 }
 renderer.render(scene,camera)}
@@ -368,19 +392,20 @@ let w=innerWidth,h=innerHeight,scale=Math.min(w/22,h/18),center=online?(mode>=0?
 function rect(c,x,z,a,b){g.fillStyle=c;g.fillRect(x,z,a,b)}
 function circle(c,x,y,r){g.fillStyle=c;g.beginPath();g.arc(x,y,r,0,2*pi);g.fill()}
 rect('#162331',0,0,w,h);g.save();g.translate(online?w*.5:w*(w>h?.7:.5),online?h*.55:h*(w>h?.5:.157));g.scale(scale,scale);g.rotate(online?-angle:0);g.translate(-center.x,-center.z)
-rect('#bd5457',-100.4,-80.4,200.8,160.8);rect(evening?'#20283f':'#424d5c',-100,-80,200,160)
+if(city)city.flat(g);else{rect('#bd5457',-100.4,-80.4,200.8,160.8);rect(evening?'#20283f':'#424d5c',-100,-80,200,160)
 for(let s of [-1,1]){for(let x=-46;x<=46;x+=4)rect('#bec8cd',x,24*s-3,.07,6);rect('#efb353',-48,27*s,96,.1);for(let x=-48;x<=48;x+=4)rect('#eee',x,18*s,1.8,.09)}
+}
 let idx=0;for(let item of mapItems)paintItem(g,item,false,item[0]>=19?++idx:0)
 for(let m of tracks)if(m.position.y>0)rect('#222b37',m.position.x,m.position.z,.22,.33)
 autos.forEach((o,j)=>{let i=o.kind,color=o.hex,l=lengths[i]
 g.save();g.translate(o.position.x,o.position.z);g.rotate(-o.rotation.y);if(o.position.y>.1){rect("#171e2b",-.95,-l+.22*o.position.y,1.9,2*l);let k=1+Math.min(.38,o.position.y*.055);g.scale(k,k)}
 for(let s of [-1,1])for(let t of [-1,1])rect('#111',s*.9-.12,t*1.38-.36,.24,.72)
-g.fillStyle=color;g.beginPath();g.roundRect(-.93,-l,1.86,l*2,.32);g.fill();rect('#142b3c',-.83,-1.23,1.66,i===1?3.35:2.91);rect('#538399',-.7,-1.15,1.4,.7);rect('#35566e',-.7,i===1?1.66:.96,1.4,.43);rect(color,-.68,-.38,1.36,i===1?2:1.28)
+g.fillStyle=color;g.beginPath();g.roundRect(-.93,-l,1.86,l*2,.32);g.fill();rect('#142b3c',-.83,-1.23,1.66,i===1||i>=7?3.35:2.91);rect('#538399',-.7,-1.15,1.4,.7);rect('#35566e',-.7,i===1||i>=7?1.66:.96,1.4,.43);rect(color,-.68,-.38,1.36,i===1||i>=7?2:1.28)
 for(let x of [-.78,.31]){rect('#fff9dc',x,-l+.08,.47,.14);rect('#ff3f49',x,l-.19,.47,.13)}
 rect('#eee',-.24,l-.2,.48,.12)
 for(let s of [-1,1]){rect(color,s*.98-.12,-1.04,.24,.14);rect('#9bafc1',s*.8-.024,-1.01,.048,i===1?2.99:2.28);rect('#16212b',s*.75-.082,.12,.166,.11);rect('#ff7470',s*.73-.09,l-.39,.18,.27)}
 if(i===1)rect('#23313c',-.52,-.22,1.04,.51)
-if(i===1)for(let s of [-1,1])rect('#c4cbd0',s*.54,-.27,.05,1.84)
+if(i===1||i>=7)for(let s of [-1,1])rect('#c4cbd0',s*.54,-.27,.05,1.84)
 if(i===2)for(let s of [-1,1])for(let x of [.48,.71])circle('#ff7768',s*x,l-.15,.088)
 if(cars[j]?.Lights){g.fillStyle='#ffefb540';g.beginPath();g.moveTo(-.77,-l);g.lineTo(-3,-l-10);g.lineTo(3,-l-10);g.lineTo(.77,-l);g.fill()}
 if(o.flash.visible)for(let s of [-1,1])for(let t of [-1,1])circle('#ff9d16',s*.79,t*(l-.14),.16)

@@ -207,3 +207,69 @@ func TestHandbrake(t *testing.T) {
 		t.Fatal("insufficient rotation")
 	}
 }
+func TestCityTune(t *testing.T) {
+	m := room(layouts["marki"])
+	if m.boundX(1188) != 1188 || m.boundZ(-2459) != -2459 || m.boundZ(3000) != 1470 {
+		t.Fatal("city bounds")
+	}
+	x, z, vx, vz := 23.1, 24., 5., 0.
+	cityHit(&x, &z, 1.3, &vx, &vz)
+	if x >= 23 || vx >= 0 {
+		t.Fatal("missing shop collision")
+	}
+	for i := 0; i < 10; i++ {
+		p := &Player{ID: i + 1, Car: -1}
+		m.spawn(p, i%9)
+		c := m.cars[i]
+		x, z = c.X, c.Z
+		cityHit(&x, &z, 1.3, nil, nil)
+		if x != c.X || z != c.Z {
+			t.Fatal("spawn inside building", i)
+		}
+	}
+	rooms = map[string]*Room{}
+	for _, model := range []int{7, 8} {
+		body, _ := json.Marshal(Input{Map: "marki", Name: "Drive", Model: model, Rim: 4, Drop: 6, Wing: true})
+		req := httptest.NewRequest("POST", "/state", bytes.NewReader(body))
+		req.Header.Set("X-Game", "1")
+		w := httptest.NewRecorder()
+		state(w, req)
+		if w.Code != 200 {
+			t.Fatal(w.Code)
+		}
+	}
+	for i, c := range rooms["marki"].cars {
+		if c.Model != 7+i || c.Rim != 4 || c.Drop != 6 || !c.Wing {
+			t.Fatal("tune")
+		}
+	}
+	if len(rooms["marki"].cars) != 2 {
+		t.Fatal("room")
+	}
+}
+func TestDriftStorage(t *testing.T) {
+	old, oldkey, oldqueue := endpoint, writeKey, pending
+	defer func() { endpoint = old; writeKey = oldkey; pending = oldqueue }()
+	pending = map[[2]string]record{}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/rpc/drift_submit" {
+			t.Error("wrong rpc")
+		}
+		var data struct {
+			Results    []record
+			Credential string
+		}
+		if json.NewDecoder(r.Body).Decode(&data) != nil || len(data.Results) != 1 || data.Results[0].Points != 70 || data.Credential != "test" {
+			t.Error("wrong payload")
+		}
+		w.WriteHeader(204)
+	}))
+	defer server.Close()
+	endpoint = server.URL + "/tracks"
+	writeKey = "test"
+	recordDrift("marki", "Pilot", 8, 70)
+	recordDrift("marki", "pilot", 8, 62)
+	if err := pushScores(); err != nil || len(pending) > 0 {
+		t.Fatal(err)
+	}
+}

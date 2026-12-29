@@ -8,8 +8,8 @@ function cyl(g,c,x,y,z,r,h,n=20){return put(g,new T.Mesh(new T.CylinderGeometry(
 function rod(g,c,a,b,r){let d=v(...b).sub(v(...a)),o=cyl(g,c,...v(...a).lerp(v(...b),.5).toArray(),r,d.length(),8);o.quaternion.setFromUnitVectors(v(0,1,0),d.normalize());return o}
 function face(g,c,...p){let a=[];for(let i=2;i<p.length;i++)a.push(...p[0],...p[i-1],...p[i]);let geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(a,3));geo.computeVertexNormals();return put(g,new T.Mesh(geo,mat(c)))}
 const black=0x10151c,silver=0xb9c6d1,glass=0x1b3548,white=0xf5f2df,red=0xe02431
-const names=['Camry XV70 Executive','Auris Touring Sports 2015','Passat B6 Sedan','Nissan 350Z','BMW E36 Sedan','Audi A4 B6','SEAT Leon I']
-const paints=[0x46291e,0x0974e9,0x191b21,0xf66b17,0x38469b,0x9caab5,0xce1828]
+const names=['Camry XV70 Executive','Auris Touring Sports 2015','Passat B6 Sedan','Nissan 350Z','BMW E36 Sedan','Audi A4 B6','SEAT Leon I','Corolla Touring Sports','RAV4 Hybrid']
+const paints=[0x46291e,0x0974e9,0x191b21,0xf66b17,0x38469b,0x9caab5,0xce1828,0xe6e8ed,0x35615c]
 // Half-length and width, roof height, front overhang, wheelbase, roof ends, rear glass foot.
 const specs=[
  [2.443,.92,1.445,.975,2.825,-.37,.79,1.855],
@@ -18,7 +18,9 @@ const specs=[
  [2.155,.915,1.31,.81,2.65,-.28,.49,1.876],
  [2.216,.849,1.388,.805,2.70,-.47,.91,1.505],
  [2.274,.883,1.43,.95,2.65,-.43,.86,1.655],
- [2.092,.871,1.44,.894,2.513,-.37,1.12,1.913]
+ [2.092,.871,1.44,.894,2.513,-.37,1.12,1.913],
+ [2.325,.895,1.455,.935,2.7,-.41,1.608,2.19],
+ [2.30,.93,1.69,.91,2.69,-.55,1.648,2.17]
 ]
 function skin(g,c,grid){
  const geo=new T.BufferGeometry(),points=[],idx=[],w=grid[0].length
@@ -34,12 +36,12 @@ function rim(g,c,x,y,z,r,thick,side=false){
  if(side)o.rotation.y=pi/2
  return o
 }
-const deck=[1.04,1.05,1.025,.99,.946,.997,1.037]
-const lampY=[.802,.834,.809,.798,.743,.779,.796]
-const plateY=[.704,.605,.617,.501,.659,.634,.505]
-function car(i){
- const g=group(scene),[L,w,h,over,base,start,end,rear]=specs[i],c=paints[i],a=i===1,b=i===2,zcar=i===3,bmw=i===4,audi=i===5,leon=i===6,hatch=a||leon
- const H=deck[i],Y=lampY[i],front=start-(bmw?.623:zcar?.796:.862),belt=bmw?.865:zcar?.909:.941
+const deck=[1.04,1.05,1.025,.99,.946,.997,1.037,1.045,1.164]
+const lampY=[.802,.834,.809,.798,.743,.779,.796,.872,.994]
+const plateY=[.704,.605,.617,.501,.659,.634,.505,.604,.712]
+function car(i,style=0){
+ const g=group(scene),[L,w,h,over,base,start,end,rear]=specs[i],c=paints[i],a=i===1,b=i===2,zcar=i===3,bmw=i===4,audi=i===5,leon=i===6,tour=i===7,suv=i===8,hatch=a||leon||i>=7
+ const H=deck[i],Y=lampY[i],front=start-(bmw?.623:zcar?.796:.862),belt=suv?1.06:bmw?.865:zcar?.909:.941
  const metal=0xd6e0e6,dark=0x10141b,seal=0x292831,lens=0xa3081c,led=0xff2034
  g.userData.wheels=[]
  const span=[-1,-.97,-.9,-.76,-.55,-.3,0,.3,.55,.76,.9,.97,1]
@@ -84,12 +86,12 @@ function car(i){
    rod(g,bmw?dark:metal,bottom(pillars[n-1]),bottom(pillars[n]),.012)
   }
   face(g,c,edge(roofRows[3]),edge(roofEnd),edge(backRows[1]),edge(backRows[2]),P(w*.91,H-.028,rear),P(w*.91,H-.055,rear-(hatch?.25:.367)))
-  for(let z of a?[.183,1.144]:zcar?[.44]:[.185]){
+  for(let z of a||tour||suv?[.183,1.144]:zcar?[.44]:[.185]){
    for(let dx of [-.018,.018])rod(g,dark,P(w*.91,belt-.043,z+dx),P(w*.75,h-.048,z+.058+dx),.022)
   }
-  if(a){
-   rod(g,metal,P(.586,h+.052,-.15),P(.586,h+.054,1.641),.022)
-   for(let z of [-.12,.8,1.53])rod(g,black,P(.586,h-.042,z),P(.586,h+.052,z),.022)
+  if(a||tour||suv){
+   rod(g,metal,P(.586,h+.052,-.15),P(.586,h+.054,end-.082),.022)
+   for(let z of [-.12,.8,end-.18])rod(g,black,P(.586,h-.042,z),P(.586,h+.052,z),.022)
   }
   rod(g,dark,P(.81,.985,-.84),P(.966,1.021,-.825),.032)
   oval(g,c,s*.976,1.036,-.83,.133,.067,.079)
@@ -106,11 +108,14 @@ function car(i){
    let disk=(x,r,depth,color)=>{let o=cyl(wheel,color,x*s,0,0,r,depth,28);o.rotation.z=pi/2}
    disk(0,.343,.201,0x111419);disk(.105,.254,.014,0x31373d);disk(.113,.194,.008,0x737980)
    rim(wheel,metal,s*.123,0,0,.247,.011,true);rim(wheel,0x21242a,s*.104,0,0,.303,.005,true)
-   let n=[10,5,8,6,12,9,5][i]
+   let n=style?[0,5,8,16,6][style]:[10,5,8,6,12,9,5,10,6][i]
+   let finish=[metal,0x292c33,0xe8c288,0xc1cfda,0xebedf2][style]
+   if(suv){wheel.scale.set(1,1.12,1.12);wheel.position.y=.383;arch.scale.setScalar(1.13);arch.position.y=.383;arch.material=mat(0x282e36)}
+   if(style===1||style===4)rim(wheel,style===1?red:metal,s*.137,0,0,.231,.009,true)
    for(let j=0;j<n;j++){
     let t=j*pi*2/n
-    box(wheel,metal,s*.128,.141*Math.cos(t),.141*Math.sin(t),.019,.203,n<7?.051:.029).rotation.x=t
-    if(!bmw)rod(wheel,silver,P(.13,.066*Math.cos(t),.066*Math.sin(t)),P(.126,.235*Math.cos(t+.172),.235*Math.sin(t+.172)),.01)
+    box(wheel,finish,s*.128,.141*Math.cos(t),.141*Math.sin(t),.019,.203,style===4?.078:n<7?.051:.029).rotation.x=t
+    if(style===2||!style&&!bmw)rod(wheel,style?finish:silver,P(.13,.066*Math.cos(t),.066*Math.sin(t)),P(.126,.235*Math.cos(t+.172),.235*Math.sin(t+.172)),.01)
    }
    disk(.143,.056,.016,dark);disk(.155,.029,.012,metal)
   }
@@ -133,6 +138,15 @@ function car(i){
    face(g,0x9daebd,P(.721,.788,f),P(.75,.628,f),P(w*.953,.696,-L+.172),P(w*.942,.835,-L+(zcar?.526:.31)))
    rod(g,white,P(.364,.626,f-.007),P(.714,.675,f-.007),.013)
   }
+  if(suv){
+   box(g,dark,s*.62,.388,f-.017,.208,.184,.023)
+   rod(g,silver,P(.256,.614,f-.015),P(.562,.348,f-.02),.023)
+  }
+  if(audi||b){
+   rod(g,metal,P(.336,.754,f-.056),P(.359,.562,f-.05),.014)
+   box(g,metal,s*.534,.28,f-.025,.179,.023,.013)
+   if(b)rod(g,metal,P(.36,.566,f-.048),P(.427,.229,f-.049),.017)
+  }
   if(bmw){
    box(g,metal,s*.15,.657,f-.012,.258,.139,.032)
    box(g,black,s*.15,.657,f-.033,.234,.123,.012)
@@ -140,16 +154,29 @@ function car(i){
   }
   box(g,black,s*.651,.347,f,.174,.091,.023);box(g,white,s*.65,.35,f-.023,.111,.032,.023)
   // Tail lenses wrap onto the quarters. Inboard tips differ for each generation.
-  let x=[.343,.292,.348,.393,.354,.433,.343][i],Z=L+.011
+  let x=[.343,.292,.348,.393,.354,.463,.343,.215,.263][i],Z=L+.011
   const p=(u,v,d=0)=>P(u,Y+v,Z+d)
-  let upper=bmw?.078:audi?.118:.105,outer=w*.847
+  let upper=tour?.052:suv?.089:bmw?.078:audi?.118:.105,outer=w*.847
   face(g,0x551422,p(x-.018,.032),p(outer,upper+.01),p(outer,-.073),p(x+.081,-.091))
   face(g,lens,p(x,.026,.004),p(outer,upper,.004),p(outer,-.058,.004),p(x+.083,-.079,.004))
   let wing=[[outer,.004,upper,-.058],[w*.918,-.052,upper+.01,-.062],[w*.969,-.136,upper+.025,-.054],[w*.996,-.26,zcar?.213:.115,-.015],[w*1.001,-.368,zcar?.238:.1,.066]]
   if(bmw||audi)wing=wing.slice(0,4)
   skin(g,lens,wing.map(([u,d,t,b])=>[p(u,t,d),p(u,b,d)]))
   if(i===0||a||leon)skin(g,0xe7d9d4,wing.map(([u,d,t,b])=>[p(u+.004,t*.68,d+.001),p(u+.004,t*.38+b*.39,d+.001)]))
-  if(i===0||a||leon){
+  if(a||tour||suv){
+   let lift=a?.137:tour?.056:.115
+   face(g,lens,p(x,-.008,.021),p(outer,upper,.021),p(w*.905,lift,-.045),p(outer,-.073,.022),p(x+.125,-.072,.022))
+   rod(g,led,p(x,.012,.029),p(outer,upper-.012,.031),.015)
+   rod(g,white,p(x+.126,-.026,.028),p(outer-.038,.013,.028),.013)
+   rod(g,led,p(x+.12,-.064,.031),p(outer,-.058,.031),.013)
+   rod(g,led,p(outer,upper,.025),p(w*.99,lift,-.271),.016)
+   rod(g,seal,p(.56,.066,.032),p(.56,-.11,.032),.006)
+   if(a){
+    rod(g,metal,P(.316,.718,L+.017),P(.55,.723,L+.015),.013)
+    rod(g,red,P(w*.965,.88,L-.135),P(w*.903,1.057,L-.134),.025)
+   }
+   if(suv){box(g,dark,s*w,.286,.026,.041,.19,1.94);box(g,dark,s*.596,.294,L+.012,.396,.211,.05)}
+  }else if(i===0||leon){
    face(g,white,p(x+.049,.008,.009),p(outer-.01,.063,.009),p(outer-.014,-.002,.009),p(x+.102,-.044,.009))
    rod(g,led,p(x,.024,.014),p(outer,upper,.014),.012)
    rod(g,led,p(x,.024,.014),p(x+.084,-.07,.014),.012)
@@ -157,7 +184,19 @@ function car(i){
    rod(g,led,p(outer,upper,.014),p(w*.982,.119,-.329),.014)
    if(!i)rod(g,seal,p(.586,-.067,.018),p(.586,.077,.018),.005)
   }else if(b){
-   for(let u of [.473,.656])rim(g,led,s*u,Y,Z+.021,.071,.013)
+   for(let u of [.473,.656]){
+    cyl(g,0x640d14,s*u,Y,Z+.027,.087,.021,24).rotation.x=pi/2
+    rim(g,led,s*u,Y,Z+.041,.074,.012)
+    rim(g,0xff7767,s*u,Y,Z+.043,.052,.006)
+    cyl(g,u>.5?0x9e1416:0xeee8e0,s*u,Y,Z+.044,.035,.01,18).rotation.x=pi/2
+   }
+   rod(g,silver,P(.02,.46,L+.012),P(.716,.463,L+.017),.013)
+   rod(g,metal,P(.04,.723,L+.019),P(.391,.732,L+.019),.009)
+  }else if(audi){
+   box(g,lens,s*.636,Y,L+.024,.326,.211,.036)
+   for(let j=0;j<4;j++)box(g,j===1?0xf9dfcb:led,s*.633,Y+.073-.046*j,L+.045,.29,.024,.016)
+   box(g,dark,s*.364,.413,L+.016,.71,.025,.02)
+   rod(g,silver,P(.06,.735,L+.029),P(.32,.731,L+.024),.011)
   }else{
    for(let j=0;j<(audi?3:1);j++)rod(g,j===0?white:led,p(x+.067,.006-j*.027,.012),p(outer-.017,.018-j*.027,.012),bmw?.021:.008)
    if(zcar)face(g,red,p(outer,.065,.01),p(w*.904,.217,-.29),p(.695,-.054,.01))
@@ -186,6 +225,12 @@ function car(i){
  }
  box(g,dark,0,plateY[i],L+.013,.583,.152,.023)
  box(g,silver,0,plateY[i]+.087,L+.023,.571,.011,.013)
+ if(a||tour||suv){
+  box(g,dark,0,H+.024,L-.045,1.368,.042,.092)
+  box(g,metal,0,plateY[i]+.104,L+.028,a?1.056:.721,.022,.021)
+  box(g,black,0,.235,L+.026,1.031,.109,.032)
+  if(suv)box(g,silver,0,.244,L+.051,.98,.097,.045)
+ }
  if(bmw)box(g,dark,0,.406,L+.012,1.45,.065,.02)
  const f=-L-.042
  for(let n=0;n<9;n++)box(g,n%2?0x39404a:dark,0,.224+n*.039,f,(i===0?1.31-n*.07:audi?.858:1.027),.041,.033)
@@ -204,7 +249,7 @@ function car(i){
    let r=bmw?.042:.056
    cyl(g,dark,0,y,z,r,.013).rotation.x=pi/2
    let lip=z+Math.sign(z)*.01,ring=rim(g,metal,0,y,lip,r,.006)
-   if(i<2){ring.scale.x=1.43;rim(g,metal,0,y,lip,.042,.005).scale.x=.51;rim(g,metal,0,y+.017,lip,.049,.004).scale.y=.38}
+   if(i<2||tour||suv){ring.scale.x=1.43;rim(g,metal,0,y,lip,.042,.005).scale.x=.51;rim(g,metal,0,y+.017,lip,.049,.004).scale.y=.38}
    if(b)for(let s of [-1,1]){rod(g,metal,[0,y,lip],[.026*s,y+.04,lip],.006);rod(g,metal,[0,y,lip],[.019*s,y-.042,lip],.006)}
    if(bmw){for(let j of [0,1,2,3])put(g,new T.Mesh(new T.CircleGeometry(.032,8,j*pi/2,pi/2),mat(j%2?white:0x1674d2)),0,y,lip)}
    if(zcar)box(g,metal,0,y,lip,.14,.026,.011)

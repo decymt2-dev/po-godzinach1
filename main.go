@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"crypto/rand"
+	"crypto/sha256"
 	"embed"
 	"encoding/hex"
 	"encoding/json"
@@ -11,6 +12,7 @@ import (
 	"math"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"os/exec"
 	"runtime"
@@ -25,6 +27,8 @@ import (
 var files embed.FS
 
 type Input struct {
+	Rim, Drop                   int
+	Wing                        bool
 	Paint                       string
 	Night                       bool
 	Model                       int
@@ -43,6 +47,8 @@ type Player struct {
 	lapStart                time.Time
 }
 type Car struct {
+	Rim, Drop              int
+	Wing                   bool
 	Paint                  string
 	ID, Model              int
 	Lights, Hazard         bool
@@ -67,8 +73,8 @@ func (m *Room) leave(p *Player) {
 	if p.Car >= 0 {
 		c := &cars[p.Car]
 		c.Driver = 0
-		p.X = capv(c.X-1.6*math.Cos(c.A), 98)
-		p.Z = capv(c.Z-1.6*math.Sin(c.A), 78)
+		p.X = m.boundX(c.X - 1.6*math.Cos(c.A))
+		p.Z = m.boundZ(c.Z - 1.6*math.Sin(c.A))
 		p.Car = -1
 		p.Lap = 0
 		p.Next = 0
@@ -134,8 +140,8 @@ func (m *Room) action(p *Player, s string) {
 		if q != p && q.Car < 0 && q.Down <= 0 && math.Hypot(q.X-p.X, q.Z-p.Z) < 2.1 {
 			p.A = math.Atan2(q.X-p.X, p.Z-q.Z)
 			q.HP -= damage
-			q.X = capv(q.X+.55*math.Sin(p.A), 98)
-			q.Z = capv(q.Z-.55*math.Cos(p.A), 78)
+			q.X = m.boundX(q.X + .55*math.Sin(p.A))
+			q.Z = m.boundZ(q.Z - .55*math.Cos(p.A))
 			if q.HP <= 0 {
 				q.Down = 3
 				q.HP = 0
@@ -146,7 +152,7 @@ func (m *Room) action(p *Player, s string) {
 	}
 }
 func (m *Room) spawn(p *Player, model int) {
-	if model < 0 || model > 6 {
+	if model < 0 || model > 8 {
 		model = 0
 	}
 	best := -1.
@@ -249,8 +255,8 @@ func (m *Room) step() {
 				v = .13
 			}
 			l := math.Hypot(dx, dz)
-			p.X = capv(p.X+v*(dx*math.Cos(a)-dz*math.Sin(a))/l, 98)
-			p.Z = capv(p.Z+v*(dx*math.Sin(a)+dz*math.Cos(a))/l, 78)
+			p.X = m.boundX(p.X + v*(dx*math.Cos(a)-dz*math.Sin(a))/l)
+			p.Z = m.boundZ(p.Z + v*(dx*math.Sin(a)+dz*math.Cos(a))/l)
 		}
 		for _, c := range cars {
 			sn, cs := math.Sincos(c.A)
@@ -267,6 +273,9 @@ func (m *Room) step() {
 			}
 		}
 		collide(&p.X, &p.Z, .34, m.track.Items, nil, nil)
+		if m.track.ID == "marki" {
+			cityHit(&p.X, &p.Z, .34, nil, nil)
+		}
 	}
 	for i := range cars {
 		c := &cars[i]
@@ -309,7 +318,7 @@ func (m *Room) step() {
 			v = c.Vx*sn - c.Vz*cs
 			side := c.Vx*cs + c.Vz*sn
 			acc := axis(k, "w", "s")
-			power := [...]float64{11, 10, 10.5, 12, 11.6, 10.9, 10.8}[c.Model]
+			power := [...]float64{11, 10, 10.5, 12, 11.6, 10.9, 10.8, 10.7, 10.3}[c.Model]
 			if acc*v < 0 {
 				power = 20
 			}
@@ -346,6 +355,9 @@ func (m *Room) step() {
 			c.Drift = c.Y == 0 && driver != nil && math.Abs(side) > 3 && math.Abs(v) > 4
 			if c.Drift {
 				driver.Score += math.Abs(side) * dt * 10
+				if int(driver.Score) > 0 && driver.Name != "" {
+					recordDrift(m.track.ID, driver.Name, c.Model, int(driver.Score))
+				}
 			}
 			c.Vx = v*sn + side*cs
 			c.Vz = -v*cs + side*sn
@@ -372,6 +384,18 @@ func (m *Room) step() {
 		collideHeight(&c.X, &c.Z, 1.18, m.track.Items, &c.Vx, &c.Vz, c.Y)
 		if driver != nil {
 			m.timeLap(driver, c, oldX, oldZ, time.Now())
+		}
+		if m.track.ID == "marki" {
+			cityHit(&c.X, &c.Z, 1.3, &c.Vx, &c.Vz)
+			if c.X != m.boundX(c.X) {
+				c.X = m.boundX(c.X)
+				c.Vx *= -.28
+			}
+			if c.Z != m.boundZ(c.Z) {
+				c.Z = m.boundZ(c.Z)
+				c.Vz *= -.28
+			}
+			continue
 		}
 		if math.Abs(c.X) > 97.4 {
 			c.X = capv(c.X, 97.4)
@@ -440,6 +464,13 @@ func state(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		car.Lights = in.Night
+		if in.Rim >= 0 && in.Rim <= 4 {
+			car.Rim = in.Rim
+		}
+		if in.Drop >= 0 && in.Drop <= 6 {
+			car.Drop = in.Drop
+		}
+		car.Wing = in.Wing
 		players[in.Token] = p
 	}
 	p.last = time.Now()
@@ -457,6 +488,10 @@ func state(w http.ResponseWriter, r *http.Request) {
 	lock.Lock()
 }
 func main() {
+	if writeKey != "" {
+		fmt.Printf("Drift writer ID %x\n", sha256.Sum256([]byte(writeKey)))
+		go flushLoop()
+	}
 	root, _ := fs.Sub(files, "www")
 	path := "/" + key()[:8] + "/"
 	port := os.Getenv("PORT")
@@ -470,6 +505,7 @@ func main() {
 	mux.Handle(path, http.StripPrefix(path, http.FileServer(http.FS(root))))
 	mux.HandleFunc(path+"state", state)
 	mux.HandleFunc(path+"maps", mapsAPI)
+	mux.HandleFunc(path+"ranking", rankingAPI)
 	go func() {
 		for {
 			restore()
@@ -550,10 +586,10 @@ func room(t Track) *Room {
 
 var layouts = presets()
 var rooms = map[string]*Room{}
-var order = []string{"dusk", "parking", "jump", "rings", "dock", "slalom", "eight", "port", "open"}
+var order = []string{"marki", "dusk", "parking", "jump", "rings", "dock", "slalom", "eight", "port", "open"}
 
 func presets() map[string]Track {
-	out := map[string]Track{}
+	out := map[string]Track{"marki": {"marki", "Marki • ALDI i okolice", [][3]int{}}}
 	for i, name := range []string{"Parking • Klasyk", "Slalom • Sprint", "Ósemka • Drift", "Port • Labirynt", "Pusta płyta", "Lotnisko • Skoki", "Rondo • Czasówka", "Terminal • Kontenery", "Bulwary • Wieczór"} {
 		id := []string{"parking", "slalom", "eight", "port", "open", "jump", "rings", "dock", "dusk"}[i]
 		t := Track{id, name, [][3]int{}}
@@ -861,8 +897,8 @@ func mapsAPI(w http.ResponseWriter, r *http.Request) {
 			out = append(out, summary{k, layouts[k].Title, n})
 		}
 		lock.Unlock()
-		if len(out) > 8 {
-			sort.SliceStable(out[8:], func(i, j int) bool { return out[i+8].Online > out[j+8].Online })
+		if len(out) > 10 {
+			sort.SliceStable(out[10:], func(i, j int) bool { return out[i+10].Online > out[j+10].Online })
 		}
 		json.NewEncoder(w).Encode(out)
 		return
@@ -1003,4 +1039,150 @@ func (m *Room) timeLap(p *Player, c *Car, x, z float64, now time.Time) {
 		p.Lap = 0
 	}
 	p.Next = (p.Next + 1) % len(m.gates)
+}
+
+// Marki uses a metre grid, with the origin beside the supermarket.
+func (m *Room) boundX(x float64) float64 {
+	if m.track.ID == "marki" {
+		return math.Max(-315, math.Min(1870, x))
+	}
+	return capv(x, 98)
+}
+func (m *Room) boundZ(z float64) float64 {
+	if m.track.ID == "marki" {
+		return math.Max(-2610, math.Min(1470, z))
+	}
+	return capv(z, 78)
+}
+
+var cityBlocks = func() map[[2]int][][4]int {
+	var data struct{ Houses [][4]int }
+	raw, err := files.ReadFile("www/marki.json")
+	if err != nil {
+		panic(err)
+	}
+	if err = json.Unmarshal(raw, &data); err != nil {
+		panic(err)
+	}
+	grid := map[[2]int][][4]int{}
+	for _, b := range data.Houses {
+		for x := (b[0] - b[2] - 3) >> 6; x <= (b[0]+b[2]+3)>>6; x++ {
+			for z := (b[1] - b[2] - 3) >> 6; z <= (b[1]+b[2]+3)>>6; z++ {
+				k := [2]int{x, z}
+				grid[k] = append(grid[k], b)
+			}
+		}
+	}
+	return grid
+}()
+
+func cityHit(x, z *float64, r float64, vx, vz *float64) {
+	for _, b := range cityBlocks[[2]int{int(*x) >> 6, int(*z) >> 6}] {
+		u, v := *x-float64(b[0]), *z-float64(b[1])
+		d := float64(b[2]) + r
+		if math.Abs(u) >= d || math.Abs(v) >= d {
+			continue
+		}
+		if math.Abs(u) > math.Abs(v) {
+			*x = float64(b[0]) + math.Copysign(d, u)
+			if vx != nil && *vx*u < 0 {
+				*vx *= -.24
+			}
+		} else {
+			*z = float64(b[1]) + math.Copysign(d, v)
+			if vz != nil && *vz*v < 0 {
+				*vz *= -.24
+			}
+		}
+	}
+}
+
+type record struct {
+	Track  string `json:"track"`
+	Nick   string `json:"nick"`
+	Model  int    `json:"model"`
+	Points int    `json:"points"`
+}
+
+var pending = map[[2]string]record{}
+var writeKey = os.Getenv("DRIFT_WRITE_KEY")
+
+func recordDrift(track, nick string, model, points int) {
+	k := [2]string{track, strings.ToLower(nick)}
+	if points > pending[k].Points && (len(pending) < 4096 || pending[k].Points > 0) {
+		pending[k] = record{track, nick, model, points}
+	}
+}
+func pushScores() error {
+	lock.Lock()
+	data := []record{}
+	for _, v := range pending {
+		data = append(data, v)
+		if len(data) >= 100 {
+			break
+		}
+	}
+	lock.Unlock()
+	if len(data) == 0 {
+		return nil
+	}
+	body, _ := json.Marshal(map[string]any{"results": data, "credential": writeKey})
+	req, _ := http.NewRequest("POST", strings.TrimSuffix(endpoint, "tracks")+"rpc/drift_submit", bytes.NewReader(body))
+	req.Header.Set("apikey", publicKey)
+	req.Header.Set("Content-Type", "application/json")
+	res, err := client.Do(req)
+	if err != nil {
+		return err
+	}
+	defer res.Body.Close()
+	if res.StatusCode >= 300 {
+		return fmt.Errorf("drift storage status %d", res.StatusCode)
+	}
+	lock.Lock()
+	defer lock.Unlock()
+	for _, v := range data {
+		k := [2]string{v.Track, strings.ToLower(v.Nick)}
+		if pending[k].Points <= v.Points {
+			delete(pending, k)
+		}
+	}
+	return nil
+}
+func flushLoop() {
+	for range time.NewTicker(5 * time.Second).C {
+		if err := pushScores(); err != nil {
+			fmt.Println(err)
+		}
+	}
+}
+func rankingAPI(w http.ResponseWriter, r *http.Request) {
+	if r.Method != "GET" {
+		w.WriteHeader(405)
+		return
+	}
+	track := r.URL.Query().Get("map")
+	lock.Lock()
+	_, ok := layouts[track]
+	lock.Unlock()
+	if !ok {
+		w.WriteHeader(404)
+		return
+	}
+	path := strings.TrimSuffix(endpoint, "tracks") + "drift_best?select=track,nick,model,points&order=points.desc&limit=20&track=eq." + url.QueryEscape(track)
+	req, _ := http.NewRequest("GET", path, nil)
+	req.Header.Set("apikey", publicKey)
+	res, err := client.Do(req)
+	if err != nil {
+		w.WriteHeader(503)
+		return
+	}
+	defer res.Body.Close()
+	rows := []record{}
+	if res.StatusCode != 200 || json.NewDecoder(res.Body).Decode(&rows) != nil {
+		w.WriteHeader(503)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store")
+	json.NewEncoder(w).Encode(rows)
 }

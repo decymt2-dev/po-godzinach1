@@ -1,10 +1,10 @@
-# Po godzinach 0.6
+# Po godzinach 0.7
 
 [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/decymt2-dev/po-godzinach1)
 
 Powyższy przycisk tworzy własny serwer. Do gry użyj adresu działającej usługi onrender.com.
 
-Osobny parking dla 10 graczy na każdej mapie. Siedem modeli, po jednym aucie na gracza, widok 3D i zapasowy widok z góry. Kod klienta i grafika są w www. Folder Modele zawiera dodatkowe eksporty GLB z wersji 0.4. Gra buduje uproszczone modele w models.js.
+Osobny parking dla 10 graczy na każdej mapie. Dziewięć modeli, po jednym aucie na gracza, widok 3D i zapasowy widok z góry. Kod klienta i grafika są w www. Folder Modele zawiera dodatkowe eksporty GLB z wersji 0.4. Gra buduje uproszczone modele w models.js.
 
 ## Serwer
 
@@ -25,3 +25,9 @@ Na komputerze użyj WASD, Shift do biegu, Q i R do obracania widoku, E do wsiada
 ## Testy
 
 Uruchom go test -v. Test tworzy lokalny serwer HTTP i sprawdza graczy, zajętość samochodów, drift, hamowanie, walkę i wygaśnięcie sesji. Testy są lokalne. Po wdrożeniu sprawdź połączenie z dwóch niezależnych urządzeń.
+
+## 0.7 – Marki, garaż i ranking
+
+Marki to odrębna mapa miejska bez edycji. Dane © OpenStreetMap contributors, ODbL 1.0, https://www.openstreetmap.org/copyright. Zmodyfikowana baza w www/marki.json jest dostępna na tej samej licencji. Drogi są uproszczonymi liniami w metrach, zabudowa to przybliżone bryły. Sygnalizacja działa według cyklu gry. Mapa służy wyłącznie do gry.
+
+Tuning zapisuje się w przeglądarce dla każdego modelu i jest widoczny w pokoju. Zawieszenie zmienia wysokość nadwozia wizualnie. Ranking pokazuje 20 najlepszych sesji na mapie, po jednej na nick. Nicki są publiczne i nie są przypisane do kont. Serwer wylicza wynik i wysyła poprawione rekordy do Supabase co 5 sekund. Zapis wymaga zmiennej DRIFT_WRITE_KEY i funkcji drift_submit. Klucz należy wyłącznie do serwera.

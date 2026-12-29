@@ -87,3 +87,25 @@ button:disabled{opacity:.55}
 #start input,#start select{padding:9px;margin:5px 0 7px}
 @media(max-width:600px) and (min-height:730px){#start{padding:0 12px 10px;align-items:flex-end;background:linear-gradient(0deg,#091320cc,transparent)}#start form{margin-top:calc(30vh - 26px);margin-bottom:0}#start h1{font-size:26px;margin:5px 0 8px}#start form{padding:12px 16px}#start p{margin-top:6px}}
 @media(max-height:710px){#start{padding:12px;justify-content:flex-start}#start form{padding:12px;max-width:365px}#start h1{font-size:24px;margin:6px 0}}
+#tune{margin:4px 0 6px;background:#1f3048;border:1px solid #49566c;border-radius:10px;padding:10px 12px}
+#tune summary{cursor:pointer;color:#c6ff46;font:bold 14px Arial}
+#tune[open] summary{margin-bottom:13px}
+#start #lower{accent-color:#c6ff46;padding:0}
+#start #wing{width:20px;height:20px;vertical-align:middle;accent-color:#c6ff46}
+#start .spoiler{font-size:15px;color:white}
+#start #err{margin:2px 0;font-size:12px}
+#leaders{background:#101929;color:white;border:1px solid #46566a;border-radius:18px;width:min(410px,94vw);padding:18px;max-height:85dvh}
+#leaders::backdrop{background:#0009}
+#leaders button{font-size:12px;padding:9px}
+#leaders p,#scores li div{font-size:13px;color:#bfcede}
+#scores{padding-left:22px}
+#scores li{border-top:1px solid #ffffff20;padding:9px 0;overflow-wrap:anywhere}
+#scores b{float:right}
+#cityNav{position:fixed;right:12px;top:137px;z-index:5;text-align:right}
+#cityNav a,#cityCredit a,#cityCredit{font:11px Arial;color:#fff;background:#142639df;border-radius:5px}
+#radar{cursor:zoom-in;margin-left:auto;border-radius:15px;border:1px solid #91a1ac;width:113px;height:113px}
+#street{font:bold 12px Arial;background:#101929e6;border-radius:6px;padding:5px;margin-top:3px;max-width:145px}
+#radar.large{position:fixed;cursor:zoom-out;inset:0;margin:auto;width:min(92vw,86vh);height:min(92vw,86vh);box-shadow:0 0 0 100vmax #0009}
+@media(max-width:600px){#cityNav{top:105px}#radar{width:86px;height:86px}#street{font-size:10px;max-width:105px}}
+@media(max-height:500px){#cityNav{top:102px;right:5px}#radar{width:67px;height:67px}#street{font-size:10px;padding:2px}#cityNav a{font-size:9px}}
+@media(max-height:375px){#cityNav{right:30%;top:6px}}
