@@ -378,6 +378,9 @@ func (m *Room) step() {
 				c.Z += z * f
 				b.X -= x * f
 				b.Z -= z * f
+				if m.track.ID == "marki" {
+					curb(b, b.X+x*f, b.Z+z*f)
+				}
 			}
 		}
 		c.vertical(m.track.Items, oldX, oldZ)
@@ -387,6 +390,7 @@ func (m *Room) step() {
 		}
 		if m.track.ID == "marki" {
 			cityHit(&c.X, &c.Z, 1.3, &c.Vx, &c.Vz)
+			curb(c, oldX, oldZ)
 			if c.X != m.boundX(c.X) {
 				c.X = m.boundX(c.X)
 				c.Vx *= -.28
@@ -1055,14 +1059,101 @@ func (m *Room) boundZ(z float64) float64 {
 	return capv(z, 78)
 }
 
+// The same centre lines and oriented parking rectangles drive canvas and physics.
+// Cache only nearby surfaces per 64 m cell. Closest projection keeps tangential speed.
+type surface struct {
+	x, z, cos, sin, half, width float64
+	lot                         bool
+}
+
+func (s surface) local(x, z float64) (float64, float64) {
+	x -= s.x
+	z -= s.z
+	return x*s.cos + z*s.sin, z*s.cos - x*s.sin
+}
+
+var lanes = map[[2]int][]surface{}
+var stores []surface
+
+func indexLane(s surface) {
+	r := s.half + s.width + 5
+	for i := int(s.x-r) >> 6; i <= int(s.x+r)>>6; i++ {
+		for j := int(s.z-r) >> 6; j <= int(s.z+r)>>6; j++ {
+			k := [2]int{i, j}
+			lanes[k] = append(lanes[k], s)
+		}
+	}
+}
+func curb(c *Car, oldX, oldZ float64) {
+	best, dx, dz := math.Inf(1), 0., 0.
+	for _, s := range lanes[[2]int{int(c.X) >> 6, int(c.Z) >> 6}] {
+		u, v := s.local(c.X, c.Z)
+		u -= capv(u, s.half)
+		if s.lot {
+			v -= capv(v, s.width)
+		} else {
+			d := math.Hypot(u, v)
+			if d <= s.width {
+				return
+			}
+			u *= 1 - s.width/d
+			v *= 1 - s.width/d
+		}
+		dist := u*u + v*v
+		if dist < 1e-12 {
+			return
+		}
+		if dist < best {
+			best = dist
+			dx = u*s.cos - v*s.sin
+			dz = u*s.sin + v*s.cos
+		}
+	}
+	if math.IsInf(best, 1) {
+		c.X, c.Z, c.Vx, c.Vz = oldX, oldZ, 0, 0
+		return
+	}
+	c.X -= dx
+	c.Z -= dz
+	if dot := c.Vx*dx + c.Vz*dz; dot > 0 {
+		c.Vx -= dot * dx / best
+		c.Vz -= dot * dz / best
+	}
+}
+
 var cityBlocks = func() map[[2]int][][4]int {
-	var data struct{ Houses [][4]int }
+	var data struct {
+		Houses [][4]int
+		Roads  [][]int
+		Lots   [][6]int
+	}
 	raw, err := files.ReadFile("www/marki.json")
 	if err != nil {
 		panic(err)
 	}
 	if err = json.Unmarshal(raw, &data); err != nil {
 		panic(err)
+	}
+	for _, r := range data.Roads {
+		for j := 4; j < len(r); j += 2 {
+			x, z := float64(r[j-2]), float64(r[j-1])
+			dx, dz := float64(r[j])-x, float64(r[j+1])-z
+			d := math.Hypot(dx, dz)
+			if d > 0 {
+				indexLane(surface{x + dx/2, z + dz/2, dx / d, dz / d, d / 2, float64(r[1])/2 - .48, false})
+			}
+		}
+	}
+	for _, l := range data.Lots {
+		a := float64(l[2]) * math.Pi / 180
+		s := surface{float64(l[0]), float64(l[1]), math.Cos(a), math.Sin(a), float64(l[3]) - .65, float64(l[4]) - .65, true}
+		indexLane(s)
+		d := float64(l[5]) / 2
+		s.x += s.sin * (float64(l[4]) + d)
+		s.z -= s.cos * (float64(l[4]) + d)
+		s.width = d
+		s.half = math.Min(32, float64(l[3]))
+		stores = append(stores, s)
 	}
 	grid := map[[2]int][][4]int{}
 	for _, b := range data.Houses {
@@ -1077,6 +1168,26 @@ var cityBlocks = func() map[[2]int][][4]int {
 }()
 
 func cityHit(x, z *float64, r float64, vx, vz *float64) {
+	for _, s := range stores {
+		u, v := s.local(*x, *z)
+		if math.Abs(u) >= s.half+r || math.Abs(v) >= s.width+r {
+			continue
+		}
+		nx, nz := -s.sin, s.cos
+		delta := math.Copysign(s.width+r, v) - v
+		if s.half-math.Abs(u) < s.width-math.Abs(v) {
+			nx, nz = s.cos, s.sin
+			delta = math.Copysign(s.half+r, u) - u
+		}
+		*x += nx * delta
+		*z += nz * delta
+		if vx != nil {
+			if speed := *vx*nx + *vz*nz; speed*delta < 0 {
+				*vx -= 1.24 * speed * nx
+				*vz -= 1.24 * speed * nz
+			}
+		}
+	}
 	for _, b := range cityBlocks[[2]int{int(*x) >> 6, int(*z) >> 6}] {
 		u, v := *x-float64(b[0]), *z-float64(b[1])
 		d := float64(b[2]) + r

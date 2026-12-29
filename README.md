@@ -1,4 +1,4 @@
-# Po godzinach 0.7
+# Po godzinach 0.8
 
 [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/decymt2-dev/po-godzinach1)
 
@@ -31,3 +31,10 @@ Uruchom go test -v. Test tworzy lokalny serwer HTTP i sprawdza graczy, zajętoś
 Marki to odrębna mapa miejska bez edycji. Dane © OpenStreetMap contributors, ODbL 1.0, https://www.openstreetmap.org/copyright. Zmodyfikowana baza w www/marki.json jest dostępna na tej samej licencji. Drogi są uproszczonymi liniami w metrach, zabudowa to przybliżone bryły. Sygnalizacja działa według cyklu gry. Mapa służy wyłącznie do gry.
 
 Tuning zapisuje się w przeglądarce dla każdego modelu i jest widoczny w pokoju. Zawieszenie zmienia wysokość nadwozia wizualnie. Ranking pokazuje 20 najlepszych sesji na mapie, po jednej na nick. Nicki są publiczne i nie są przypisane do kont. Serwer wylicza wynik i wysyła poprawione rekordy do Supabase co 5 sekund. Zapis wymaga zmiennej DRIFT_WRITE_KEY i funkcji drift_submit. Klucz należy wyłącznie do serwera.
+
+## 0.8 – sklepy w Markach i trzy odświeżone auta
+
+- Camry XV70 z nowym przodem, Auris Touring Sports po liftingu i Passat B6 z nowymi lampami oraz grillem. Wszystkie auta mają przednie tablice.
+- Drogi i parkingi korzystają ze wspólnych danych dla serwera i klienta. Serwer ogranicza położenie środka samochodu, zostawiając ruch wzdłuż krawędzi. Piesi mogą zejść z drogi.
+- ALDI, Biedronka, Netto i Lidl mają osobne fasady i oznaczenia na dużej mapie. Na Telimeny pojawiły się m.in. drzewa, latarnie, przejścia i połączenie z Romantyczną.
+- Układ ulic i lokalizacje sklepów na podstawie © OpenStreetMap contributors (ODbL 1.0). Budynki, place, wjazdy i detale ulic są uproszczone na potrzeby gry. Plik www/marki.json zawiera pola lots w kolejności [x, z, kąt w stopniach, półszerokość, połowa długości, głębokość sklepu].

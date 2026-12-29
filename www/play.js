@@ -162,6 +162,7 @@ function makeCar(i,hex=hexColor(i),style=0,drop=0,wing=false){
    p.fillStyle='#11151c';p.font='bold 42px Arial';p.fillText(['PO XV70','PO AU15','PO B6','PO 350Z','PO E36','PO A4','PO LEON','PO E210','PO RAV4'][i],43,43)
    let tex=new T.CanvasTexture(plate);tex.colorSpace=T.SRGBColorSpace
    put(shell,new T.Mesh(new T.PlaneGeometry(.54,.124),new T.MeshBasicMaterial({map:tex})),0,plateY[i],L+.03)
+   put(shell,new T.Mesh(new T.PlaneGeometry(.54,.124),new T.MeshBasicMaterial({map:tex})),0,i===1?.452:i===2?.435:.417,-L-.094).rotation.y=pi
   }
   templates[variant]=shell
  }
@@ -183,7 +184,8 @@ function makeCar(i,hex=hexColor(i),style=0,drop=0,wing=false){
   let y=lampY[i],w=specs[i][1]
   const x=[.387,.364,.396,.44,.385,.48,.393,.278,.303][i]
   rod(o,o.stop,[s*(x+.066),y-.049,L+.031],[s*(w*.82),y-.025,L+.031],.014)
-  if([2,4,5,6].includes(i))for(let f of [.433,.621])cyl(o.light,ice,s*f,.673,-L-.063,.062,.015,16).rotation.x=pi/2
+  if(i<2){for(let x of i?[.519,.646]:[.465,.558,.652])cyl(o.light,ice,s*x,.659,-L-.064,i?.038:.031,.01,12).rotation.x=pi/2}
+  else if([2,4,5,6].includes(i))for(let f of [.433,.621])cyl(o.light,ice,s*f,.673,-L-.063,.062,.015,16).rotation.x=pi/2
   else box(o.light,ice,s*.56,.682,-L-.058,.368,.045,.02).rotation.z=s*.15
   rod(o.light,ruby,[s*x,y+.032,L+.032],[s*w*.84,y+.094,L+.032],.012)
   rod(o.flash,amber,[s*w*.709,y+.016,L+.034],[s*w*.84,y+.027,L+.034],.02)

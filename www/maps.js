@@ -39,7 +39,7 @@ async function refresh(){
 function mapStatus(){
  let here=choice.value==='marki'
  $('#cityCredit').hidden=!here;$('#edit').disabled=here
- $('#err').textContent=(here?'Start przy ALDI. Dotknij minimapy, żeby zobaczyć miasto. ':'')+'Ranking jest publiczny. Użyj pseudonimu.'
+ $('#err').textContent=(here?'Start przy ALDI. Jedź po drogach i parkingach. Dotknij minimapy, żeby zobaczyć sklepy. ':'')+'Ranking jest publiczny. Użyj pseudonimu.'
 }
 choice.onchange=()=>{remember(choice.value);mapStatus()}
 $('#share').onclick=async()=>{let u=mapLink(choice.value);try{await navigator.clipboard.writeText(u);$('#err').textContent='Link do mapy skopiowany.'}catch{prompt('Skopiuj link do mapy',u)}}
@@ -108,7 +108,7 @@ $('form').onsubmit=async e=>{
  $('#nick').blur();$('#join').disabled=true;$('#err').textContent='Wczytuję trasę…'
  try{
   let track=await fetchJSON('maps?id='+encodeURIComponent(choice.value))
-  if(track.id==='marki'&&!city)startCity(await fetchJSON('marki.json'))
+  if(track.id==='marki'&&!city)startCity(await fetchJSON('marki.json?v=8'))
   remember(track.id);installMap(track.items);setEvening(cycle.value==='night');poll()
  }catch(e){$('#err').textContent=e.message;$('#join').disabled=false}
 }

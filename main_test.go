@@ -273,3 +273,18 @@ func TestDriftStorage(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestMarkiCurb(t *testing.T) {
+	for _, p := range [][2]float64{{0, 22}, {1146, -614}, {1418, -479}, {1166, -2494}, {305, 10}, {317, -13}, {190, 202}, {1172, -663}, {1430, -511}, {1133, -2487}} {
+		c := Car{X: p[0], Z: p[1]}
+		curb(&c, 0, 0)
+		if c.X != p[0] || c.Z != p[1] {
+			t.Fatal("blocked", p, c)
+		}
+	}
+	c := Car{X: 253, Z: 110, Vx: 8, Vz: -3}
+	curb(&c, 240, 120)
+	if c.X >= 253 || math.Hypot(c.Vx, c.Vz) >= math.Hypot(8, 3) || math.Hypot(c.Vx, c.Vz) < 1 {
+		t.Fatal("edge slide", c)
+	}
+}
