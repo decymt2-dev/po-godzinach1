@@ -194,9 +194,13 @@ func (m *Room) depart(p *Player) {
 		return
 	}
 }
+
+var simulationMS = time.Now().UnixMilli()
+
 func tick() {
 	lock.Lock()
 	defer lock.Unlock()
+	simulationMS = time.Now().UnixMilli()
 	for id, m := range rooms {
 		m.step()
 		if len(m.players) == 0 {
@@ -302,7 +306,7 @@ func (m *Room) step() {
 			v = c.Vx*sn - c.Vz*cs
 			side := c.Vx*cs + c.Vz*sn
 			acc := axis(k, "w", "s")
-			power := 11. - float64(i)
+			power := [...]float64{11, 10, 10.5, 12}[c.Model]
 			if acc*v < 0 {
 				power = 20
 			}
@@ -436,7 +440,7 @@ func state(w http.ResponseWriter, r *http.Request) {
 	for _, q := range players {
 		list = append(list, q)
 	}
-	data, _ := json.Marshal([]any{in.Token, p.ID, list, m.cars, time.Now().UnixMilli()})
+	data, _ := json.Marshal([]any{in.Token, p.ID, list, m.cars, simulationMS})
 	w.Header().Set("Content-Type", "application/json")
 	lock.Unlock()
 	w.Write(data)

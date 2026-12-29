@@ -4,19 +4,19 @@ let mobileGPU=!!window.matchMedia?.('(pointer:coarse)').matches,scaleGPU=1,frame
 let quality=$('#quality')
 function setQuality(){
  if(!renderer.isWebGLRenderer)return
- scaleGPU=quality.value==='lite'?.72:quality.value==='high'?Math.min(devicePixelRatio||1,1.7):1
+ scaleGPU=quality.value==='lite'?.94:quality.value==='high'?Math.min(devicePixelRatio||1,1.7):1
  renderer.setPixelRatio(scaleGPU)
 }
 try{quality.value=localStorage.getItem('pg-quality')||'auto'}catch{}
 quality.onchange=()=>{setQuality();try{localStorage.setItem('pg-quality',quality.value)}catch{}}
 setQuality()
 onresize=()=>{renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()};onresize()
-scene.background=new T.Color(0xffdfbc);scene.fog=new T.FogExp2(0xffe6ca,.009)
+scene.background=new T.Color(0x9ac4eb);scene.fog=new T.FogExp2(0xcbdcee,.007)
 const hemi=new T.HemisphereLight(0xfffaff,0x939fc2,1.74);scene.add(hemi)
-const sun=put(scene,new T.DirectionalLight(0xffe0b7,2.1),35,43,-27)
+const sun=put(scene,new T.DirectionalLight(0xfff0e2,2.1),35,43,-27)
 function batch(g){
 let groups=new Map()
-for(let o of [...g.children])if(o.isMesh&&!o.material.map){
+for(let o of [...g.children])if(o.isMesh&&!o.material.map&&!o.material.vertexColors){
 o.updateMatrix();let geo=o.geometry.index?o.geometry.toNonIndexed():o.geometry.clone();geo.applyMatrix4(o.matrix)
 if(!groups.has(o.material))groups.set(o.material,[[],[]]);let [p,n]=groups.get(o.material);p.push(...geo.attributes.position.array);n.push(...geo.attributes.normal.array);g.remove(o)}
 for(let [m,[p,n]] of groups){let geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(p,3));geo.setAttribute('normal',new T.Float32BufferAttribute(n,3));put(g,new T.Mesh(geo,m))}
@@ -68,16 +68,24 @@ function installMap(items){
  batch(g)
 }
 batch(yard)
+// A small static cubemap keeps the paint readable without rendering the world twice.
+const finishes=new Map([[0x78442c,0x965437],[0x095cb1,0x0974e9],[0x14171c,0x222631],[0xe76519,0xf66b17]])
 if(renderer.isWebGLRenderer){
- const sky=document.createElement('canvas');sky.width=512;sky.height=256
- const pen=sky.getContext('2d'),fade=pen.createLinearGradient(0,0,0,256)
- for(const [a,c] of [[0,'#527daa'],[.39,'#bfdafa'],[.48,'#fff0d3'],[.5,'#ada092'],[.54,'#262838'],[1,'#494c59']])fade.addColorStop(a,c)
- pen.fillStyle=fade;pen.fillRect(0,0,512,256)
- for(let i=0;i<64;i++){let h=5+14*(.5+.5*Math.sin(i*37));pen.fillStyle='#414654';pen.fillRect(i*8,130-h,8,h)}
- const env=new T.CanvasTexture(sky);env.mapping=T.EquirectangularReflectionMapping;env.colorSpace=T.SRGBColorSpace
- scene.environment=env
- for(let color of [0x78442c,0x095cb1,0x14171c,0xe76519,glass,silver,0xdce6ea]){
-  mats.set(color,mobileGPU&&quality.value!=="high"?new T.MeshPhongMaterial({color,shininess:85,specular:0x657889,side:T.DoubleSide}):new T.MeshStandardMaterial({color,metalness:color===glass?.46:.58,roughness:color===glass?.1:.24,side:T.DoubleSide}))
+ const faces=Array.from({length:6},(_,i)=>{
+  let tile=document.createElement('canvas');tile.width=tile.height=128
+  const p=tile.getContext('2d'),g=p.createLinearGradient(0,0,0,128)
+  for(let [a,c] of [[0,'#83add4'],[.32,'#d7eaff'],[.46,'#fff8dc'],[.5,'#677389'],[.53,'#242c37'],[1,'#414450']])g.addColorStop(a,c)
+  p.fillStyle=i===2?'#83add4':i===3?'#414450':g;p.fillRect(0,0,128,128)
+  if(i!==2&&i!==3)for(let j=0;j<16;j++){let h=3+Math.abs(Math.sin(j*4+i))*13;p.fillStyle='#414e62';p.fillRect(j*8,65-h,7,h)}
+  return tile
+ })
+ const env=new T.CubeTexture(faces);env.colorSpace=T.SRGBColorSpace;env.needsUpdate=true
+ for(const [key,color] of [...finishes,[glass,0x14293c]]){
+  let windowPane=key===glass
+  let paint=new T.MeshPhongMaterial({color,side:T.DoubleSide,envMap:env,combine:T.MixOperation,
+   reflectivity:windowPane?.21:key===0x14171c?.095:.068,shininess:92,specular:0x586579,
+   emissive:color,emissiveIntensity:windowPane?.04:.24})
+  mats.set(key,paint)
  }
 }
 // Merge painted wheel parts while preserving their local steering axes.
@@ -136,8 +144,17 @@ function makeCar(i){
   let shell=car(i);scene.remove(shell)
   for(let w of shell.userData.wheels)wheelBatch(w)
   shell.userData={}
-  wheelBatch(shell,p=>p.material.isMeshStandardMaterial||p.material.color.getHex()===glass)
+  wheelBatch(shell,p=>!!p.material.envMap)
   batch(shell)
+  if(renderer.isWebGLRenderer){
+   const plate=document.createElement('canvas');plate.width=256;plate.height=56
+   const p=plate.getContext('2d');p.fillStyle='#0d1321';p.fillRect(0,0,256,56)
+   p.fillStyle='#f8fafc';p.fillRect(4,4,248,48);p.fillStyle='#1749ac';p.fillRect(4,4,28,48)
+   p.fillStyle='#fff';p.font='bold 14px Arial';p.fillText('PL',9,46)
+   p.fillStyle='#11151c';p.font='bold 42px Arial';p.fillText(['PO XV70','PO AU15','PO B6','PO 350Z'][i],43,43)
+   let tex=new T.CanvasTexture(plate);tex.colorSpace=T.SRGBColorSpace
+   put(shell,new T.Mesh(new T.PlaneGeometry(.54,.124),new T.MeshBasicMaterial({map:tex})),0,.49,L+.05)
+  }
   templates[i]=shell
  }
  let o=group(scene);o.kind=i;o.body=templates[i].clone();o.add(o.body)
@@ -157,7 +174,7 @@ function makeCar(i){
   for(let t of [-1,1])box(o.flash,amber,s*.751,t>0?.796:.638,t*(L+.067),.136,.069,.038)
  }
  batch(o.light);batch(o.flash)
- box(o,o.stop,0,i===1?1.44:1.088,i===1?1.91:1.71,.42,.021,.023);batch(o)
+ box(o,o.stop,0,i===1?1.43:1.088,i===1?2.002:1.71,.42,.021,.023);batch(o)
  o.beam=put(o,new T.Mesh(new T.PlaneGeometry(8,19),pool),0,.05,-L-6.65);o.beam.rotation.x=-pi/2;o.beam.visible=false
  let sh=new T.MeshBasicMaterial({color:0x060b16,transparent:true,opacity:.53,depthWrite:false})
  o.ground=put(scene,new T.Mesh(new T.CircleGeometry(1,28),sh));o.ground.rotation.order='YXZ';o.ground.rotation.x=-pi/2;o.ground.scale.set(1.17,L+.22,1)
@@ -204,7 +221,8 @@ if(!r.ok)throw Error(r.status===429?'Parking pełny':'Brak połączenia')
 ping=ping?ping*.8+(performance.now()-sent)*.2:performance.now()-sent
 syncCars()
 let offset=performance.now()-serverTime
-timeOffset=Math.min(offset,timeOffset+1)
+timeOffset=(!Number.isFinite(timeOffset)||Math.abs(offset-timeOffset)>1200)?offset:
+ timeOffset+Math.max(-2,Math.min(.28,(offset-timeOffset)*.12))
 me=players.find(p=>p.ID===id);online=true;lastStep=Math.min(170,performance.now()-last);last=performance.now();$('#start').style.display='none'
 if(me.Down>0)releaseAll();if(mode!==me.Car){if(mode>=0&&me.Car>=0){mode=me.Car}else{if(mode>=0)yaw=lastHeading;mode=me.Car;orbit=0;switchControls(mode>=0);$('#touch .enter').textContent=mode>=0?'WYSIĄDŹ':'WSIĄDŹ';$('footer').innerHTML=mode>=0?drive:walk}}
 for(let [key,o] of avatars)if(!players.some(p=>p.ID===key)){o.label.remove();scene.remove(o);o.traverse(p=>{if(p.material===wheelMat)p.geometry.dispose()});avatars.delete(key)}
@@ -215,11 +233,24 @@ raceDisplay(c)
 let hud='<b>'+players.length+' / 10 ONLINE</b>　'+me.HP+' HP　'+me.Hits+' KO<br>'+(c?names[c.Model]+'　'+Math.round(Math.hypot(c.Vx,c.Vz)*3.6)+' km/h<br>':'')+'DRIFT　'+Math.floor(me.Score)+' pkt'+stats
 if(hud!==prevHud){$('#info').innerHTML=hud;prevHud=hud}
 h.textContent=me.Down>0?'Powrót za '+Math.ceil(me.Down):c?(c.Air?'LOT · '+c.Y.toFixed(1)+' m':c.Drift?'DRIFT +':locked?'AUTO GAZ':''):near?names[cars[near[1]].Model]:'';h.hidden=!h.textContent
-for(let [i,q] of cars.entries())if(q.Drift&&!q.Air)for(let s of [-1,1]){let m=tracks[count++%tracks.length];m.position.set(q.X+.8*s*Math.cos(q.A)-1.3*Math.sin(q.A),.027,q.Z+.8*s*Math.sin(q.A)+1.3*Math.cos(q.A));m.rotation.y=-Math.atan2(q.Vx,-q.Vz);m.scale.set(.16,.01,Math.min(3,Math.max(.35,Math.hypot(q.Vx,q.Vz)*lastStep*.0011)));m.updateMatrix();marks.setMatrixAt((count-1)%tracks.length,m.matrix);marks.count=Math.min(count,tracks.length);marks.instanceMatrix.needsUpdate=true}
+for(let [i,q] of cars.entries()){
+ let o=autos[i]
+ if(!q.Drift||q.Air){o.trail=null;continue}
+ let edges=[-1,1].map(side=>[q.X+.8*side*Math.cos(q.A)-1.3*Math.sin(q.A),q.Z+.8*side*Math.sin(q.A)+1.3*Math.cos(q.A)])
+ if(o.trail)edges.forEach(([x,z],k)=>{
+  let [u,w]=o.trail[k],d=Math.hypot(x-u,z-w)
+  if(d<.02||d>6)return
+  let n=count++%tracks.length,m=tracks[n]
+  m.position.set((x+u)/2,.027,(z+w)/2);m.rotation.y=Math.atan2(x-u,z-w)
+  m.scale.set(.16,.01,d+.055);m.updateMatrix();marks.setMatrixAt(n,m.matrix)
+  marks.count=Math.min(count,tracks.length);marks.instanceMatrix.needsUpdate=true
+ })
+ o.trail=edges
+}
 }catch(e){$('#err').textContent=e.message;$('#info').textContent='Brak połączenia • ponawiam…'}
 if(!online){$('#join').disabled=false;return}setTimeout(poll,document.hidden?550:Math.max(4,36-lastStep*.55))}
 function putLabel(){return $('#labels').appendChild(document.createElement('span'))}
-let clock=new T.Clock(),angle=0
+let clock=new T.Clock(),angle=0,slideView=0
 function frame(){
 requestAnimationFrame(frame);if(document.hidden||!document.querySelector('#studio').hidden)return;let dt=Math.min(.09,clock.getDelta()),t=clock.elapsedTime,f=1-Math.exp(-dt*17)
 if(online){
@@ -235,7 +266,7 @@ if(renderer.isWebGLRenderer&&quality.value!=='high'&&online){
  frameTime+=dt;frames++
  if(frameTime>2){
   let fps=frames/frameTime
-  let next=quality.value==='lite'?(fps<40?Math.max(.5,scaleGPU-.08):fps>56?Math.min(.78,scaleGPU+.04):scaleGPU):fps<38?Math.max(.7,scaleGPU-.1):fps>56?Math.min(mobileGPU?1.15:1.35,scaleGPU+.05):scaleGPU
+  let next=quality.value==='lite'?(fps<40?Math.max(.65,scaleGPU-.08):fps>56?Math.min(1,scaleGPU+.04):scaleGPU):fps<38?Math.max(.7,scaleGPU-.1):fps>56?Math.min(mobileGPU?1.38:1.45,scaleGPU+.05):scaleGPU
   if(Math.abs(next-scaleGPU)>.01){scaleGPU=next;renderer.setPixelRatio(next)}
   frameTime=frames=0
  }
@@ -245,7 +276,7 @@ else{
 if(performance.now()-last>1500)releaseAll();if(performance.now()-last>1500)prevHud='';if(performance.now()-last>1500)$('#info').textContent='Utracono połączenie…'
 let turn=(held('R')-held('Q'))*dt*2.35
 if(mode<0)yaw+=turn;else if(turn)orbit+=turn;else if(!look&&!keys.has('KeyC'))orbit*=Math.exp(-dt*2)
-cars.forEach((c,i)=>{let o=autos[i];let age=Math.max(0,Math.min(.19,(performance.now()-serverTime-timeOffset)*.001))
+cars.forEach((c,i)=>{let o=autos[i];let age=Math.max(0,Math.min(.18,(performance.now()-serverTime-timeOffset+14)*.001))
 let distance=o.position.distanceTo(camera.position),far=i!==mode&&distance>(quality.value==='lite'?15:34)
 o.body.visible=!far;o.proxy.visible=far
 o.beam.visible=c.Lights&&!c.Air&&distance<50
@@ -262,7 +293,7 @@ o.ground.material.opacity=.52/(1+c.Y*.5)
 let speed=c.Vx*Math.sin(c.A)-c.Vz*Math.cos(c.A)
 if(!far)for(let w of o.userData.wheels){
  let front=w.position.z<0
- w.rotation.y=front?-c.Steer*.39:0
+ w.rotation.y+=((front?-c.Steer*.39:0)-w.rotation.y)*f
  w.rotation.x=(w.rotation.x-dt*speed*(front?1:1-c.Slip)/.35)%(2*pi)
 }})
 for(let p of players){let o=avatars.get(p.ID);o.visible=p.Car<0;if(!o.visible)continue;let foot=o.position.distanceTo(v(p.X,0,p.Z))>.05?Math.sin(t*13)*.61:0
@@ -275,14 +306,15 @@ if(p.Anim==='k')o.limbs[2].rotation.x=1.72*Math.sin(pi*p.T/.5)
 let driving=mode>=0,target=driving?autos[mode]:avatars.get(id),pos=target.position
 angle=driving?-target.rotation.y+orbit:yaw
 if(driving){
- let carState=cars[mode],heading=-target.rotation.y
- if(Math.hypot(carState.Vx,carState.Vz)>4){
-  let delta=Math.atan2(carState.Vx,-carState.Vz)-heading
-  angle+=Math.sin(delta)*.47*carState.Slip
- }
-}
-let d=driving?(camera.aspect<.8?9.8:7.6):4.6
-camera.position.set(pos.x-d*Math.sin(angle),driving?4.05+pos.y*.86:2.52,pos.z+d*Math.cos(angle))
+ const c=cars[mode],speed=Math.hypot(c.Vx,c.Vz)
+ const slide=(c.Vx*Math.cos(c.A)+c.Vz*Math.sin(c.A))/Math.max(4,speed)
+ // Filter the camera independently from the network and avoid a snap at low speed.
+ const follow=slide*c.Slip*.47*Math.min(1,speed/5)
+ slideView+=(follow-slideView)*(1-Math.exp(-dt*8))
+ angle+=slideView
+}else slideView=0
+let d=driving?(camera.aspect<.8?9.2:7.5):4.6
+camera.position.set(pos.x-d*Math.sin(angle),driving?3.65+pos.y*.86:2.52,pos.z+d*Math.cos(angle))
 camera.lookAt(pos.x+Math.sin(angle)*2,driving?1.02+pos.y*.83:.95,pos.z-2*Math.cos(angle))
 camera.updateMatrixWorld()
 for(let p of players){let o=avatars.get(p.ID),l=o.label,q=(p.Car>=0?autos[p.Car]:o).position.clone();q.y+=2.02;q.project(camera);if(p.ID===id){l.hidden=true;continue}l.hidden=q.z>1||q.z<0||Math.abs(q.x)>1;let caption=(p.Name||'Gracz')+' · '+(p.Car>=0?Math.floor(p.Score)+' pkt':p.HP+' HP');if(!l.hidden&&l.textContent!==caption)l.textContent=caption;if(l.hidden)continue;l.style.left=(q.x+1)*50+'%';l.style.top=(1-q.y)*50+'%'}
