@@ -25,6 +25,8 @@ import (
 var files embed.FS
 
 type Input struct {
+	Paint                       string
+	Night                       bool
 	Model                       int
 	Token, Name, K, Action, Map string
 	Yaw                         float64
@@ -41,6 +43,7 @@ type Player struct {
 	lapStart                time.Time
 }
 type Car struct {
+	Paint                  string
 	ID, Model              int
 	Lights, Hazard         bool
 	owner                  int
@@ -143,7 +146,7 @@ func (m *Room) action(p *Player, s string) {
 	}
 }
 func (m *Room) spawn(p *Player, model int) {
-	if model < 0 || model > 3 {
+	if model < 0 || model > 6 {
 		model = 0
 	}
 	best := -1.
@@ -306,7 +309,7 @@ func (m *Room) step() {
 			v = c.Vx*sn - c.Vz*cs
 			side := c.Vx*cs + c.Vz*sn
 			acc := axis(k, "w", "s")
-			power := [...]float64{11, 10, 10.5, 12}[c.Model]
+			power := [...]float64{11, 10, 10.5, 12, 11.6, 10.9, 10.8}[c.Model]
 			if acc*v < 0 {
 				power = 20
 			}
@@ -430,6 +433,13 @@ func state(w http.ResponseWriter, r *http.Request) {
 		}
 		p = &Player{ID: seq, Name: string(name), Z: 28, X: float64((seq-1)%3-1) * 4, Car: -1, HP: 100}
 		m.spawn(p, in.Model)
+		car := &m.cars[len(m.cars)-1]
+		if len(in.Paint) == 7 && in.Paint[0] == '#' {
+			if _, err := hex.DecodeString(in.Paint[1:]); err == nil {
+				car.Paint = in.Paint
+			}
+		}
+		car.Lights = in.Night
 		players[in.Token] = p
 	}
 	p.last = time.Now()

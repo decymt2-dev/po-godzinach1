@@ -10,7 +10,11 @@ async function fetchJSON(url,options){
  if(!r.ok)throw Error(r.status===429?'Spróbuj za kilka sekund.':r.status===400?'Sprawdź nazwę i obiekty.':'Serwer map jest niedostępny.')
  return r.json()
 }
-function mapLink(id){let url=new URL(location.href);url.searchParams.set('map',id);return url.href}
+const cycle=$('#timeOfDay')
+cycle.value=new URLSearchParams(location.search).get('time')|| (selected==='dusk'?'night':'day')
+if(!cycle.value)cycle.value='day'
+cycle.onchange=()=>remember(choice.value)
+function mapLink(id){let url=new URL(location.href);url.searchParams.set('map',id);url.searchParams.set('time',cycle.value);return url.href}
 function remember(id){selected=id;history.replaceState(null,'',mapLink(id))}
 async function refresh(){
  if(working)return
@@ -99,7 +103,7 @@ $('form').onsubmit=async e=>{
  $('#nick').blur();$('#join').disabled=true;$('#err').textContent='Wczytuję trasę…'
  try{
   let track=await fetchJSON('maps?id='+encodeURIComponent(choice.value))
-  remember(track.id);setEvening(selected==='dusk');installMap(track.items);poll()
+  remember(track.id);installMap(track.items);setEvening(cycle.value==='night');poll()
  }catch(e){$('#err').textContent=e.message;$('#join').disabled=false}
 }
 refresh()

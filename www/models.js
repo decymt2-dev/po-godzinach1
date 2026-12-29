@@ -7,113 +7,211 @@ function box(g,c,x,y,z,w,h,d){let o=put(g,new T.Mesh(cube,mat(c)),x,y,z);o.scale
 function cyl(g,c,x,y,z,r,h,n=20){return put(g,new T.Mesh(new T.CylinderGeometry(r,r,h,n),mat(c)),x,y,z)}
 function rod(g,c,a,b,r){let d=v(...b).sub(v(...a)),o=cyl(g,c,...v(...a).lerp(v(...b),.5).toArray(),r,d.length(),8);o.quaternion.setFromUnitVectors(v(0,1,0),d.normalize());return o}
 function face(g,c,...p){let a=[];for(let i=2;i<p.length;i++)a.push(...p[0],...p[i-1],...p[i]);let geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(a,3));geo.computeVertexNormals();return put(g,new T.Mesh(geo,mat(c)))}
-function loft(g,c,rows){let last;for(let [z,w,b,t] of rows){let h=t-b,ring=[[-w*.94,b],[-w*.99,b+h*.2],[-w,b+h*.57],[-w*.99,t-h*.13],[-w*.95,t-h*.04],[-w*.86,t],[-w*.58,t+.016],[0,t+.024],[w*.58,t+.016],[w*.86,t],[w*.95,t-h*.04],[w*.99,t-h*.13],[w,b+h*.57],[w*.99,b+h*.2],[w*.94,b]].map(([x,y])=>[x,y,z]);if(last)for(let i=0;i<ring.length;i++){let j=(i+1)%ring.length;face(g,c,last[i],last[j],ring[j],ring[i])}else face(g,c,...ring);last=ring}face(g,c,...last)}
 const black=0x10151c,silver=0xb9c6d1,glass=0x1b3548,white=0xf5f2df,red=0xe02431
-const names=['Camry XV70 Executive','Auris Touring Sports 2015','Passat B6 Sedan','Nissan 350Z']
+const names=['Camry XV70 Executive','Auris Touring Sports 2015','Passat B6 Sedan','Nissan 350Z','BMW E36 Sedan','Audi A4 B6','SEAT Leon I']
+const paints=[0x46291e,0x0974e9,0x191b21,0xf66b17,0x38469b,0x9caab5,0xce1828]
+// Half-length and width, roof height, front overhang, wheelbase, roof ends, rear glass foot.
+const specs=[
+ [2.443,.92,1.445,.975,2.825,-.37,.79,1.855],
+ [2.298,.88,1.49,.94,2.6,-.38,1.74,2.19],
+ [2.383,.91,1.472,.96,2.71,-.41,.98,1.78],
+ [2.155,.915,1.31,.81,2.65,-.28,.49,1.876],
+ [2.216,.849,1.388,.805,2.70,-.47,.91,1.505],
+ [2.274,.883,1.43,.95,2.65,-.43,.86,1.655],
+ [2.092,.871,1.44,.894,2.513,-.37,1.12,1.913]
+]
+function skin(g,c,grid){
+ const geo=new T.BufferGeometry(),points=[],idx=[],w=grid[0].length
+ grid.forEach((row,j)=>row.forEach((p,k)=>{
+  let n=j*w+k;points.push(...p)
+  if(j&&k)idx.push(n-w-1,n-1,n,n-w-1,n,n-w)
+ }))
+ geo.setAttribute('position',new T.Float32BufferAttribute(points,3))
+ geo.setIndex(idx);geo.computeVertexNormals();put(g,new T.Mesh(geo,mat(c)))
+}
+function rim(g,c,x,y,z,r,thick,side=false){
+ let o=put(g,new T.Mesh(new T.TorusGeometry(r,thick,5,24),mat(c)),x,y,z)
+ if(side)o.rotation.y=pi/2
+ return o
+}
+const deck=[1.04,1.05,1.025,.99,.946,.997,1.037]
+const lampY=[.802,.834,.809,.798,.743,.779,.796]
+const plateY=[.704,.605,.617,.501,.659,.634,.505]
 function car(i){
-let g=group(scene),a=i===1,b=i===2,sport=i===3,L=[2.44,2.29,2.38,2.155][i],w=[.92,.88,.91,.915][i],h=[1.43,1.49,1.46,1.303][i],c=[0x78442c,0x095cb1,0x14171c,0xe76519][i],rear=sport?1.95:a?2.237:1.75,roof=sport?.51:a?1.793:b?.99:.81
-g.userData.wheels=[]
-loft(g,c,[[-L,.84*w,.21,.78],[-L+.07,.91*w,.18,.82],[-L+.19,.95*w,.16,.855],[-L+.45,.99*w,.16,.904],[-L+.75,w,.16,.94],[-.98,w,.16,.97],[.64,w,.16,1.02],[L-.54,w,.16,1.06],[L-.17,.996*w,.17,1.05],[L-.07,.961*w,.19,1.02],[L,.91*w,.25,.96]])
-// A single cabin shell shares roof and window seams.
-let sections=[[-1.21,.823,1],[-.65,.754,h-.159],[-.35,.715,h-.059],[-.13,.708,h-.016],[roof-.26,.708,h-.017],[roof,.72,h-.065],[rear,.82,1.054]]
-let row=([z,u,y])=>[-1,-.8,-.4,0,.4,.8,1].map(f=>[u*f,y+.032*(1-f*f),z])
-for(let n=1;n<sections.length;n++){
- let l=row(sections[n-1]),r=row(sections[n])
- for(let q=0;q<6;q++)face(g,n>=3&&n<=5?c:glass,l[q],l[q+1],r[q+1],r[q])
- for(let side of [-1,1]){
-  let f=side>0?6:0,p=l[f],t=r[f],lower=x=>[side*.829,.959+(x[2]+1.21)*.031,x[2]]
-  face(g,glass,lower(p),p,t,lower(t));rod(g,c,p,t,.023)
+ const g=group(scene),[L,w,h,over,base,start,end,rear]=specs[i],c=paints[i],a=i===1,b=i===2,zcar=i===3,bmw=i===4,audi=i===5,leon=i===6,hatch=a||leon
+ const H=deck[i],Y=lampY[i],front=start-(bmw?.623:zcar?.796:.862),belt=bmw?.865:zcar?.909:.941
+ const metal=0xd6e0e6,dark=0x10141b,seal=0x292831,lens=0xa3081c,led=0xff2034
+ g.userData.wheels=[]
+ const span=[-1,-.97,-.9,-.76,-.55,-.3,0,.3,.55,.76,.9,.97,1]
+ // Radiused corners and an unbroken shoulder line running into the tail.
+ const rows=[[-L,.795,.755],[-L+.035,.86,.801],[-L+.102,.929,.84],[-L+.235,.978,.865],[-L+.49,.995,.9],[-L+over,1,belt-.018],[front+.14,.997,belt],[0,.99,(H+belt)/2],[base+over-L,1,H-.004],[L-.469,.996,H],[L-.25,.98,H+.006],[L-.13,.954,H+.009],[L-.056,.906,H], [L-.018,.839,H-.024],[L,.758,H-.065]]
+ const section=([z,u,y])=>{
+  let side=[[0,.144],[.82,.144],[.937,.178],[.974,.24],[.991,.423],[1,y-.216],[.998,y-.137],[.987,y-.076],[.961,y-.038],[.92,y-.012],[.844,y],[.62,y+.014],[.28,y+.021],[0,y+.024]]
+  return [...side.map(([x,t])=>[-x*w*u,t,z]),...side.slice(1,-1).reverse().map(([x,t])=>[x*w*u,t,z]),[0,.144,z]]
  }
-}
-if(a){
- let frame=box(g,black,0,h+.022,.48,1.075,.018,1.04);frame.name='Rama szyberdachu'
- box(g,glass,0,h+.033,.48,1.025,.008,.985).name='Szyberdach Auris'
-}
-for(let s of [-1,1]){
-let P=(x,y,z)=>[x*s,y,z]
-rod(g,c,P(.846,.945,-1.23),P(.716,h-.04,-.35),.043)
-rod(g,c,P(.72,h-.04,roof),P(.84,1,rear),a?.068:.092)
-face(g,c,P(.72,h-.05,roof-.23),P(.72,h-.04,roof),P(.843,1,rear+.01),P(.858,1, rear-.39))
-for(let z of sport?[.53]:a?[.25,1.16]:[.27])rod(g,black,P(.85,.96,z),P(.72,h,z),.053)
-rod(g,silver,P(.856,.967,-1.13),P(.86,1.04,rear-.16),.014)
-rod(g,silver,P(w,.285,-1),P(w,.285,1),.018)
-if(a){rod(g,silver,P(.59,h+.055,-.17),P(.59,h+.055,1.7),.022);for(let z of [-.12,.8,1.53])rod(g,black,P(.59,h-.022,z),P(.59,h+.05,z),.024)}
-for(let z of sport?[-1.04,.55]:[-1.04,.24,1.04])box(g,black,s*(w+.003),.64,z,.007,.55,.009)
-for(let z of sport?[.44]:[.08,.9])box(g,silver,s*w,.86,z,.037,.036,.17)
-oval(g,c,s*.964,1.06,-.83,.135,.062,.083)
-box(g,glass,s*.983,1.06,-.751,.19,.085,.02)
-for(let z of [-L+(sport?.812:.97),-L+(sport?.812:.97)+[2.82,2.6,2.71,2.65][i]]){
-let wheel=group(g,s*(w-.067),.347,z);wheel.rotation.order="YXZ";g.userData.wheels.push(wheel)
-cyl(wheel,black,0,0,0,.35,.204,32).rotation.z=pi/2
-cyl(wheel,0x46525c,s*.107,0,0,.256,.018,32).rotation.z=pi/2
-for(let n=0;n<(a?5:10);n++){let t=n*2*pi/(a?5:10);box(wheel,silver,s*.121,.136*Math.cos(t),.136*Math.sin(t),.02,.216,a?.06:.036).rotation.x=t}
-cyl(wheel,black,s*.14,0,0,.061,.018).rotation.z=pi/2
-}
-let f=-L-.009
-if(sport){
- face(g,white,P(.39,.55,f),P(.76,.625,f),P(.78,.785,f),P(.59,.747,f))
- face(g,white,P(.78,.785,f),P(.86,.814,-L+.21),P(.847,.92,-L+.49),P(.65,.756,f))
- box(g,c,s*.48,1.065,L-.14,.065,.09,.07)
-}else if(b){for(let x of [.49,.69])cyl(g,white,s*x,.695,f,.093,.027).rotation.x=pi/2}
-else face(g,white,P(.16,a?.62:.665,f),P(.77,.78,f),P(.76,.625,f),P(.35,.587,f))
-box(g,black,s*.648,.356,f,.185,.117,.03);box(g,white,s*.65,.36,f-.02,.11,.027,.02)
-box(g,red,s*.554,.828,L,.52,.139,.032)
-box(g,red,s*.874,.84,L-.297,.048,.15,.4)
-if(b)for(let x of [.45,.65])cyl(g,0xff7662,s*x,.83,L+.02,.057,.024).rotation.x=pi/2
-else box(g,white,s*.53,.81,L+.02,.32,.021,.014)
-if(a){
- // Wrap the rear lamp around the estate's shoulder and taper it toward the hatch.
- face(g,0xb40e1e,P(.87,.864,L-.305),P(.839,.992,L-.159),P(.77,.924,L+.042),P(.75,.767,L+.045))
- face(g,0xec2635,P(.796,.941,L+.048),P(.78,.795,L+.05),P(.351,.785,L+.05),P(.267,.866,L+.05))
- face(g,0xf6d8cf,P(.709,.868,L+.052),P(.68,.819,L+.052),P(.368,.819,L+.052),P(.343,.854,L+.052))
- rod(g,black,P(.723,1.047,L-.046),P(.713,.949,L+.016),.012)
- rod(g,black,P(.712,.773,L+.034),P(.662,.416,L+.009),.009)
- rod(g,black,P(.662,.416,L+.009),P(0,.389,L+.008),.009)
- rod(g,silver,P(.275,.648,L+.021),P(.005,.658,L+.022),.013)
- box(g,0xc11420,s*.693,.306,L+.021,.244,.034,.028)
-}
-cyl(g,black,s*.58,.226,L,.061,.085).rotation.x=pi/2
-}
-let f=-L-.023
-for(let n=0;n<10;n++){let width=b?.76:a?1.22-n*.041:1.41-n*.066;box(g,n%2?0x343b42:black,0,.238+n*.036,f,width,.037,.032)}
-box(g,b?silver:black,0,.674,f,.7,.134,.03)
-for(let z of [f-.032,L+.029]){
-box(g,white,0,.49,z,.495,.118,.016);box(g,0x1254af,-.222,.49,z,.044,.116,.018)
-for(let n=0;n<6;n++)box(g,black,-.155+n*.062,.49,z,.031,.064,.021)
-cyl(g,silver,0,z>0?.81:.687,z,.076,.032).rotation.x=pi/2
-}
-box(g,0x151b21,0,.198,L-.017,1.42,.09,.11)
-box(g,c,0,1.009,L-.065,1.53,.042,.113)
-for(let x of [-.4,-.2,0,.2,.4])box(g,black,x,.17,L-.02,.029,.093,.13)
-for(let side of [-1,1]){
- for(let j=0;j<4;j++)box(g,0x961624,side*(.4+j*.087),.852,L+.021,.056,.031,.009)
- rod(g,silver,[side*.837,.998,-1.06],[side*.843,1.053,rear-.16],.009)
- box(g,black,side*.903,.238,.03,.063,.071,1.88)
- box(g,silver,side*.581,.226,L-.012,.16,.14,.08)
-}
-if(!a)for(let n=0;n<6;n++){
- let f=(n+1)/8
- rod(g,0x334452,[-.555,h-.065+(1.054-h+.065)*f+.022,roof+(rear-roof)*f],[.555,h-.065+(1.054-h+.065)*f+.022,roof+(rear-roof)*f],.003)
-}
-if(sport)box(g,c,0,1.12,L-.14,1.61,.045,.18)
-for(let s of [-1,1]){
- let P=(x,y,z)=>[x*s,y,z]
- // Sculpted tail lenses, shoulder crease, sill and rear reflectors
- let edge=sport?.58:b?.32:a?.44:.235
- face(g,0x851121,P(edge,.874,L+.037),P(.799,.946,L+.025),P(.821,.82,L+.025),P(.684,.747,L+.028),P(edge+.047,.792,L+.037))
- rod(g,red,P(edge,.874,L+.041),P(.787,.93,L+.04),.019)
- rod(g,red,P(.787,.93,L+.04),P(.887,.883,L-.37),.02)
- rod(g,0x6a1723,P(.771,.76,L+.033),P(edge+.057,.792,L+.041),.011)
- if(sport)face(g,red,P(.82,.825,L+.025),P(.853,1.043,L-.37),P(.884,.807,L-.15))
- rod(g,c,P(w,.711,-1.23),P(w,.786,1.23),.018)
- rod(g,black,P(.805,1.005,-1.19),P(.021,1.036,-1.131),.012)
- for(let wheel of g.userData.wheels.filter(o=>Math.sign(o.position.x)===s)){
-  cyl(wheel,0x252931,s*.12,0,0,.228,.003,24).rotation.z=pi/2
-  for(let n=0;n<10;n++){let t=n*pi/5;rod(wheel,silver,P(.145,.055*Math.cos(t),.055*Math.sin(t)),P(.135,.236*Math.cos(t+.1),.236*Math.sin(t+.1)),sport?.017:.01)}
+ skin(g,c,rows.map(section))
+ for(let r of [rows[0],rows.at(-1)])face(g,c,...section(r).slice(1,-1))
+ // Cambered windshield, roof and rear glass with flush painted side rails.
+ const crown=(z,width,y,curve=.045)=>span.map(t=>[width*t,y+curve*(1-t*t),z])
+ const baseGlass=crown(front,w*.892,belt-.013,.051),topGlass=crown(start,w*.756,h-.074)
+ const roofEnd=crown(end,w*.759,h-.082)
+ const roofRows=[topGlass,crown(start+.115,w*.75,h-.043),crown((start+end)/2,w*.745,h-.035),crown(end-.12,w*.75,h-.049),roofEnd]
+ let backRows=[roofEnd,crown(end+(rear-end)*.17,w*.78,h-.082+(H-h+.082)*.15),crown(rear,w*.884,H-.009,.043)]
+ let frontRows=[baseGlass,crown(front+(start-front)*.55,w*.81,belt+(h-.074-belt)*.6),topGlass]
+ for(let rows of [frontRows,backRows]){
+  skin(g,glass,rows.map(r=>r.slice(2,-2)))
+  skin(g,c,rows.map(r=>r.slice(0,3)));skin(g,c,rows.map(r=>r.slice(-3)))
  }
+ skin(g,c,roofRows)
+ if(a){
+  box(g,black,0,h+.012,.54,1.031,.014,1.22)
+  box(g,glass,0,h+.021,.54,.993,.01,1.18).name='Szyberdach Auris'
+ }
+ if(hatch){
+  box(g,c,0,h-.049,end+.068,w*1.52,.053,.224)
+  box(g,dark,0,h-.081,end+.099,w*1.47,.024,.178)
+  rod(g,black,[-.3,H+.087,rear-.025],[.32,H+.099,rear-.039],.017)
+ }else if(!bmw){
+  oval(g,c,0,h+.013,end-.247,.044,.043,.115)
+ }
+ for(let s of [-1,1]){
+  const P=(x,y,z)=>[x*s,y,z],edge=r=>r[s<0?0:r.length-1]
+  const pillars=[...frontRows,...roofRows.slice(1),...backRows.slice(1)].map(edge)
+  const bottom=p=>P(w*.903,belt-.041+(H-belt)*(p[2]-front)/(rear-front),p[2])
+  skin(g,glass,[pillars.map(bottom),pillars])
+  for(let n=1;n<pillars.length;n++){
+   rod(g,c,pillars[n-1],pillars[n],n<3?.028:.018)
+   rod(g,bmw?dark:metal,bottom(pillars[n-1]),bottom(pillars[n]),.012)
+  }
+  face(g,c,edge(roofRows[3]),edge(roofEnd),edge(backRows[1]),edge(backRows[2]),P(w*.91,H-.028,rear),P(w*.91,H-.055,rear-(hatch?.25:.367)))
+  for(let z of a?[.183,1.144]:zcar?[.44]:[.185]){
+   for(let dx of [-.018,.018])rod(g,dark,P(w*.91,belt-.043,z+dx),P(w*.75,h-.048,z+.058+dx),.022)
+  }
+  if(a){
+   rod(g,metal,P(.586,h+.052,-.15),P(.586,h+.054,1.641),.022)
+   for(let z of [-.12,.8,1.53])rod(g,black,P(.586,h-.042,z),P(.586,h+.052,z),.022)
+  }
+  rod(g,dark,P(.81,.985,-.84),P(.966,1.021,-.825),.032)
+  oval(g,c,s*.976,1.036,-.83,.133,.067,.079)
+  oval(g,glass,s*.983,1.04,-.777,.105,.051,.035)
+  rod(g,c,P(w,.719,-L+.675),P(w,.795,L-.659),.014)
+  rod(g,metal,P(w*.989,.243,-.956),P(w*.989,.243,.923),.012)
+  if(bmw||leon)box(g,dark,s*w,.51,0,.019,.053,2.05)
+  for(let z of zcar?[-.963,.55]:[-.966,.18,.929])rod(g,seal,P(w*.989,.268,z),P(w*.996,belt-.073,z),.005)
+  for(let z of zcar?[.445]:[.045,.775])oval(g,bmw?dark:metal,s*w,belt-.117,z,.019,.022,.089)
+  for(let z of [-L+over,-L+over+base]){
+   let wheel=group(g,s*(w-.075),.342,z);wheel.rotation.order='YXZ';g.userData.wheels.push(wheel)
+   let arch=put(g,new T.Mesh(new T.TorusGeometry(.37,.017,6,28,pi+.41),mat(c)),s*(w+.006),.341,z)
+   arch.rotation.order='YXZ';arch.rotation.y=pi/2;arch.rotateZ(-.205)
+   let disk=(x,r,depth,color)=>{let o=cyl(wheel,color,x*s,0,0,r,depth,28);o.rotation.z=pi/2}
+   disk(0,.343,.201,0x111419);disk(.105,.254,.014,0x31373d);disk(.113,.194,.008,0x737980)
+   rim(wheel,metal,s*.123,0,0,.247,.011,true);rim(wheel,0x21242a,s*.104,0,0,.303,.005,true)
+   let n=[10,5,8,6,12,9,5][i]
+   for(let j=0;j<n;j++){
+    let t=j*pi*2/n
+    box(wheel,metal,s*.128,.141*Math.cos(t),.141*Math.sin(t),.019,.203,n<7?.051:.029).rotation.x=t
+    if(!bmw)rod(wheel,silver,P(.13,.066*Math.cos(t),.066*Math.sin(t)),P(.126,.235*Math.cos(t+.172),.235*Math.sin(t+.172)),.01)
+   }
+   disk(.143,.056,.016,dark);disk(.155,.029,.012,metal)
+  }
+  const f=-L-.022
+  if(b){
+   face(g,0xb5c4d2,P(.293,.733,f),P(.745,.781,f),P(.734,.601,f),P(.352,.57,f))
+   for(let x of [.416,.614]){rim(g,silver,s*x,.673,f-.021,.075,.009);cyl(g,0x354353,s*x,.673,f-.019,.059,.022).rotation.x=pi/2}
+  }else if(bmw){
+   box(g,dark,s*.526,.671,f,.409,.177,.019)
+   for(let x of [.433,.621]){cyl(g,0xb7d0de,s*x,.673,f-.021,.074,.022,18).rotation.x=pi/2;rim(g,white,s*x,.673,f-.036,.063,.007)}
+  }else if(zcar){
+   face(g,0xd4e7ef,P(.421,.575,f),P(.698,.768,f),P(.761,.663,f),P(.569,.539,f))
+   face(g,silver,P(.698,.768,f),P(.761,.663,f),P(.878,.806,-L+.35),P(.823,.898,-L+.562))
+  }else if(audi||leon){
+   box(g,dark,s*.536,.671,f,.408,.161,.014)
+   for(let x of [.446,.614]){cyl(g,0x677786,s*x,.672,f-.016,.064,.021,18).rotation.x=pi/2;rim(g,metal,s*x,.672,f-.032,.058,.008)}
+   box(g,white,s*.531,.605,f-.032,.354,.012,.014)
+  }else{
+   face(g,0xd4e7ef,P(.247,.647,f),P(.721,.788,f),P(.75,.628,f),P(.4,.581,f))
+   face(g,0x9daebd,P(.721,.788,f),P(.75,.628,f),P(w*.953,.696,-L+.172),P(w*.942,.835,-L+(zcar?.526:.31)))
+   rod(g,white,P(.364,.626,f-.007),P(.714,.675,f-.007),.013)
+  }
+  if(bmw){
+   box(g,metal,s*.15,.657,f-.012,.258,.139,.032)
+   box(g,black,s*.15,.657,f-.033,.234,.123,.012)
+   for(let j=0;j<7;j++)box(g,0x566069,s*(.055+j*.031),.656,f-.044,.009,.114,.008)
+  }
+  box(g,black,s*.651,.347,f,.174,.091,.023);box(g,white,s*.65,.35,f-.023,.111,.032,.023)
+  // Tail lenses wrap onto the quarters. Inboard tips differ for each generation.
+  let x=[.343,.292,.348,.393,.354,.433,.343][i],Z=L+.011
+  const p=(u,v,d=0)=>P(u,Y+v,Z+d)
+  let upper=bmw?.078:audi?.118:.105,outer=w*.847
+  face(g,0x551422,p(x-.018,.032),p(outer,upper+.01),p(outer,-.073),p(x+.081,-.091))
+  face(g,lens,p(x,.026,.004),p(outer,upper,.004),p(outer,-.058,.004),p(x+.083,-.079,.004))
+  let wing=[[outer,.004,upper,-.058],[w*.918,-.052,upper+.01,-.062],[w*.969,-.136,upper+.025,-.054],[w*.996,-.26,zcar?.213:.115,-.015],[w*1.001,-.368,zcar?.238:.1,.066]]
+  if(bmw||audi)wing=wing.slice(0,4)
+  skin(g,lens,wing.map(([u,d,t,b])=>[p(u,t,d),p(u,b,d)]))
+  if(i===0||a||leon)skin(g,0xe7d9d4,wing.map(([u,d,t,b])=>[p(u+.004,t*.68,d+.001),p(u+.004,t*.38+b*.39,d+.001)]))
+  if(i===0||a||leon){
+   face(g,white,p(x+.049,.008,.009),p(outer-.01,.063,.009),p(outer-.014,-.002,.009),p(x+.102,-.044,.009))
+   rod(g,led,p(x,.024,.014),p(outer,upper,.014),.012)
+   rod(g,led,p(x,.024,.014),p(x+.084,-.07,.014),.012)
+   rod(g,led,p(x+.084,-.07,.014),p(outer,-.036,.014),.012)
+   rod(g,led,p(outer,upper,.014),p(w*.982,.119,-.329),.014)
+   if(!i)rod(g,seal,p(.586,-.067,.018),p(.586,.077,.018),.005)
+  }else if(b){
+   for(let u of [.473,.656])rim(g,led,s*u,Y,Z+.021,.071,.013)
+  }else{
+   for(let j=0;j<(audi?3:1);j++)rod(g,j===0?white:led,p(x+.067,.006-j*.027,.012),p(outer-.017,.018-j*.027,.012),bmw?.021:.008)
+   if(zcar)face(g,red,p(outer,.065,.01),p(w*.904,.217,-.29),p(.695,-.054,.01))
+  }
+  rod(g,seal,P(.594,Y-.068,L+.012),P(.55,.465,L+.006),.006)
+  rod(g,seal,P(.55,.465,L+.006),P(.238,.437,L+.006),.005)
+  rod(g,seal,P(.238,.437,L+.006),P(0,.437,L+.006),.005)
+  rod(g,0xb41824,P(.577,.321,L+.012),P(.764,.344,L+.006),.015)
+  if(s<0||zcar||audi){
+   let x=s*.581
+   cyl(g,silver,x,.207,L+.011,.059,.096).rotation.x=pi/2
+   cyl(g,dark,x,.207,L+.063,.047,.01).rotation.x=pi/2
+  }
+ }
+ // Rear valance, inset number plate and trunk lip.
+ for(let s of [-1,1]){
+  face(g,0x242931,[0,.148,L+.008],[0,.265,L+.008],[s*.548,.287,L+.008],[s*.747,.235,L+.005],[s*.699,.15,L+.005])
+  rod(g,c,[0,H+.019,L-.067],[s*w*.813,H+.002,L-.084],.017)
+ }
+ if(!i){
+  for(let s of [-1,1]){
+   face(g,seal,[s*.315,.794,L+.013],[s*.416,.589,L+.012],[s*.294,.62,L+.014],[s*.266,.77,L+.014])
+   rod(g,metal,[0,.795,L+.028],[s*.308,.795,L+.024],.008)
+   rod(g,c,[s*.421,.594,L+.021],[s*.663,.492,L+.009],.012)
+  }
+ }
+ box(g,dark,0,plateY[i],L+.013,.583,.152,.023)
+ box(g,silver,0,plateY[i]+.087,L+.023,.571,.011,.013)
+ if(bmw)box(g,dark,0,.406,L+.012,1.45,.065,.02)
+ const f=-L-.042
+ for(let n=0;n<9;n++)box(g,n%2?0x39404a:dark,0,.224+n*.039,f,(i===0?1.31-n*.07:audi?.858:1.027),.041,.033)
+ if(!bmw&&!zcar){
+  box(g,audi||b||leon?metal:dark,0,.658,f,.638,.194,.024)
+  box(g,dark,0,.658,f-.014,.606,.168,.014)
+  if(leon)for(let s of [-1,1])box(g,c,s*.146,.659,f-.033,.039,.192,.032).rotation.z=s*.16
+  if(audi||b)for(let j of [-2,-1,0,1,2])box(g,0x5c6366,0,.657+j*.032,f-.021,.598,.009,.009)
+ }
+ box(g,white,0,.417,f-.029,.508,.112,.024)
+ for(let z of [f-.028,L+.031]){
+  const y=z>0?(!i?.92:bmw?.867:Y+.085):bmw?.785:.673
+  if(audi){for(let j of [-3,-1,1,3])rim(g,metal,j*.039,y,z,.046,.006)}
+  else if(leon){box(g,silver,0,y,z,.109,.096,.018);box(g,dark,0,y,z+Math.sign(z)*.013,.105,.014,.006).rotation.z=-.42}
+  else{
+   let r=bmw?.042:.056
+   cyl(g,dark,0,y,z,r,.013).rotation.x=pi/2
+   let lip=z+Math.sign(z)*.01,ring=rim(g,metal,0,y,lip,r,.006)
+   if(i<2){ring.scale.x=1.43;rim(g,metal,0,y,lip,.042,.005).scale.x=.51;rim(g,metal,0,y+.017,lip,.049,.004).scale.y=.38}
+   if(b)for(let s of [-1,1]){rod(g,metal,[0,y,lip],[.026*s,y+.04,lip],.006);rod(g,metal,[0,y,lip],[.019*s,y-.042,lip],.006)}
+   if(bmw){for(let j of [0,1,2,3])put(g,new T.Mesh(new T.CircleGeometry(.032,8,j*pi/2,pi/2),mat(j%2?white:0x1674d2)),0,y,lip)}
+   if(zcar)box(g,metal,0,y,lip,.14,.026,.011)
+  }
+ }
+ return g
 }
-trim(g,i,L,w,h,c)
-return g}
 const unitBall=new T.SphereGeometry(1,12,9)
 function oval(g,c,x,y,z,w,h,d){
  const mesh=put(g,new T.Mesh(unitBall,mat(c)),x,y,z);mesh.scale.set(w,h,d);return mesh
@@ -151,65 +249,4 @@ function person(id){
  cyl(g,0x31343b,0,.008,0,.39,.01)
  if(typeof batch==='function')batch(g)
  return g
-}
-function trim(g,i,L,w,h,c){
-const metal=0xdce6ea,dark=0x141b24,led=mat(0xb2c9d4),tail=mat(0xc61d22)
-function ring(parent,x,y,z,r,thick,color,side=false){
- let m=put(parent,new T.Mesh(new T.TorusGeometry(r,thick,6,36),mat(color)),x,y,z)
- if(side)m.rotation.y=pi/2
- return m
-}
-for(let s of [-1,1]){
- let pt=(x,y,z)=>[x*s,y,z]
- rod(g,c,pt(.39,.817,-L+.04),pt(.62,.996,-1.07),.016)
- rod(g,c,pt(w+.004,.776,-L+.69),pt(w,.842,L-.6),.013)
- rod(g,metal,pt(.86,.99,-1.02),pt(.724,h-.041,-.34),.012)
- rod(g,metal,pt(.724,h-.041,-.34),pt(.726,h-.005,i===1?1.54:.57),.011)
- box(g,led,s*1.005,1.062,-.906,.153,.015,.008)
- box(g,red,s*.68,.326,L-.025,.22,.036,.058)
- box(g,dark,s*.57,.227,L-.005,.51,.077,.023)
- if(i===2){
-  for(let x of [.49,.69]){ring(g,x*s,.695,-L-.035,.087,.009,led);ring(g,x*s,.83,L+.046,.062,.012,tail)}
-  rod(g,metal,pt(.375,.71,-L-.05),pt(.37,.218,-L-.05),.016)
-  box(g,metal,s*.186,.214,-L-.05,.37,.017,.02)
- }else{
-  rod(g,led,pt(.28,.65,-L-.027),pt(.72,.728,-L-.027),.015)
-  rod(g,tail,pt(.286,.873,L+.025),pt(.784,.87,L+.025),.017)
-  rod(g,tail,pt(.784,.87,L+.025),pt(.766,.78,L+.025),.014)
-  rod(g,metal,pt(.305,.558,-L-.051),pt(i?.57:.694,.234,-L-.051),.014)
- }
- if(i===1)rod(g,tail,pt(.776,1.128,L-.05),pt(.776,.825,L+.012),.019)
- for(let wheel of g.userData.wheels.filter(o=>Math.sign(o.position.x)===s)){
-  let z=wheel.position.z
-  let arch=put(g,new T.Mesh(new T.TorusGeometry(.376,.021,7,30,pi+0.38),mat(c)),s*(w+.014),.341,z)
-  arch.rotation.order='YXZ';arch.rotation.y=pi/2;arch.rotateZ(-.19)
-  ring(wheel,s*.125,0,0,.248,.01,metal,true)
-  ring(wheel,s*.109,0,0,.313,.006,0x26303b,true)
-  for(let n=0;n<5;n++){
-   let t=n*2*pi/5;cyl(wheel,metal,s*.155,.04*Math.cos(t),.04*Math.sin(t),.009,.013,7).rotation.z=pi/2
-   if(i!==2)rod(wheel,metal,pt(.133,.08*Math.cos(t),.08*Math.sin(t)),pt(.133,.239*Math.cos(t+.23),.239*Math.sin(t+.23)),.012)
-  }
- }
-}
-box(g,metal,0,.732,L+.017,i===2?1.61:1.04,.02,.018)
-box(g,tail,0,i===1?h-.061:1.083,i===1?1.883:1.696,.47,.026,.057)
-if(i===1){
- box(g,c,0,h-.038,1.85,1.48,.061,.261)
- box(g,dark,0,h-.083,1.901,1.41,.03,.155)
- box(g,red,0,h-.06,1.989,.44,.026,.014)
- rod(g,dark,[-.29,1.139,2.218],[.32,1.165,2.186],.014)
- rod(g,dark,[0,1.099,2.238],[.28,1.16,2.19],.021)
- rod(g,dark,[0,h+.023,1.31],[0,h+.174,1.56],.011)
- box(g,dark,0,.481,L+.022,.596,.178,.018)
-}
-
-for(let z of [L+.05,-L-.078]){
- let y=z>0?.81:.687
- cyl(g,dark,0,y,z,.074,.014).rotation.x=pi/2
- let front=z+Math.sign(z)*.011
- let r=ring(g,0,y,front,.072,.008,metal)
- if(i===2){
-  for(let s of [-1,1]){rod(g,metal,[0,y,front],[.032*s,y+.06,front],.007);rod(g,metal,[0,y,front],[.026*s,y-.055,front],.007);rod(g,metal,[.026*s,y-.055,front],[.064*s,y+.022,front],.007)}
- }else if(i===3){box(g,metal,0,y,front,.17,.036,.012)}else{r.scale.x=1.38;ring(g,0,y,front,.055,.006,metal).scale.x=.46;ring(g,0,y+.024,front,.06,.006,metal).scale.y=.38}
-}
 }

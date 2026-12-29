@@ -69,7 +69,7 @@ function installMap(items){
 }
 batch(yard)
 // A small static cubemap keeps the paint readable without rendering the world twice.
-const finishes=new Map([[0x78442c,0x965437],[0x095cb1,0x0974e9],[0x14171c,0x222631],[0xe76519,0xf66b17]])
+const finishes=new Map(paints.map(key=>[key,key]))
 if(renderer.isWebGLRenderer){
  const faces=Array.from({length:6},(_,i)=>{
   let tile=document.createElement('canvas');tile.width=tile.height=128
@@ -83,7 +83,7 @@ if(renderer.isWebGLRenderer){
  for(const [key,color] of [...finishes,[glass,0x14293c]]){
   let windowPane=key===glass
   let paint=new T.MeshPhongMaterial({color,side:T.DoubleSide,envMap:env,combine:T.MixOperation,
-   reflectivity:windowPane?.21:key===0x14171c?.095:.068,shininess:92,specular:0x586579,
+   reflectivity:windowPane?.21: .047,shininess:92,specular:0x586579,
    emissive:color,emissiveIntensity:windowPane?.04:.24})
   mats.set(key,paint)
  }
@@ -106,7 +106,7 @@ function wheelBatch(w,keep=()=>false){
  for(let [key,arr] of [['position',pos],['normal',norm],['color',col]])geo.setAttribute(key,new T.Float32BufferAttribute(arr,3))
  put(w,new T.Mesh(geo,wheelMat))
 }
-const model=$('#model'),lengths=[2.44,2.29,2.38,2.155],signals=[],templates=[],autos=[]
+const model=$('#model'),lengths=specs.map(r=>r[0]),signals=[],templates=[],autos=[]
 let evening=false,timeOffset=Infinity,serverTime=0,lastHeading=0
 const glowCanvas=document.createElement('canvas')
 glowCanvas.width=glowCanvas.height=128
@@ -118,8 +118,8 @@ const amber=new T.MeshBasicMaterial({color:0xff9a0a}),ice=new T.MeshBasicMateria
 function setEvening(on){
  evening=on
  if(!on)return
- scene.background.setHex(0x56496d);scene.fog=new T.FogExp2(0x675882,.0103)
- hemi.color.setHex(0xb7caff);hemi.intensity=.93;sun.color.setHex(0xff9972);sun.intensity=.88
+ scene.background.setHex(0x111931);scene.fog=new T.FogExp2(0x202c49,.009)
+ hemi.color.setHex(0xb7caff);hemi.intensity=.81;sun.color.setHex(0xa2c8ff);sun.intensity=.73
  const town=group(scene)
  for(let s of [-1,1]){
   for(let x=-90;x<=90;x+=18){
@@ -130,30 +130,36 @@ function setEvening(on){
    if((x+y+j)%3)box(town,amber,x+j,y,s*90.91,1.1,.71,.08)
    if((x-y+j)%4)box(town,ice,s*112.91,y,x+j,.08,.71,1.1)
   }
-  for(let x=-84;x<=84;x+=6)box(town,s===1?amber:ice,x,1.13,s===1?67:-68,4,.065,.28)
+  if(s===1)for(const [k,x,z] of mapItems)if(k===1||k===2)box(town,z>0?amber:ice,x,1.14,z,k===1?4:.1,.06,k===1?.1:4)
+
  }
  batch(town)
  let sky=put(scene,new T.Mesh(new T.SphereGeometry(185,32,20),new T.ShaderMaterial({
  side:T.BackSide,depthWrite:false,vertexShader:'varying vec3 dir; void main(){dir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
- fragmentShader:'varying vec3 dir; void main(){vec3 v=normalize(dir);float y=smoothstep(-.05,.38,v.y);float d=distance(v,normalize(vec3(.32,.23,-1.)));vec3 col=mix(vec3(.98,.49,.33),vec3(.09,.12,.32),sqrt(y));gl_FragColor=vec4(col+vec3(1.,.72,.38)*(.18*exp(-7.*d)+1.-smoothstep(.043,.045,d)),1.);}'
+ fragmentShader:'varying vec3 dir; void main(){vec3 v=normalize(dir);float y=smoothstep(-.05,.38,v.y);float d=distance(v,normalize(vec3(.32,.23,-1.)));vec3 col=mix(vec3(.18,.235,.38),vec3(.009,.015,.066),sqrt(y));gl_FragColor=vec4(col+vec3(.83,.91,1.)*(.18*exp(-7.*d)+1.-smoothstep(.023,.025,d)),1.);}'
  })));sky.renderOrder=-5;sky.onBeforeRender=()=>sky.position.copy(camera.position)
 }
-function makeCar(i){
+function hexColor(i){return '#'+paints[i].toString(16).padStart(6,'0')}
+function repaint(o,hex){
+ o.hex=hex
+ for(const m of o.coats){m.color.set(hex);m.emissive.set(hex)}
+}
+function makeCar(i,hex=hexColor(i)){
  const L=lengths[i]
  if(!templates[i]){
   let shell=car(i);scene.remove(shell)
   for(let w of shell.userData.wheels)wheelBatch(w)
   shell.userData={}
-  wheelBatch(shell,p=>!!p.material.envMap)
+  wheelBatch(shell,p=>!!p.material.envMap||p.material===mat(paints[i]))
   batch(shell)
   if(renderer.isWebGLRenderer){
    const plate=document.createElement('canvas');plate.width=256;plate.height=56
    const p=plate.getContext('2d');p.fillStyle='#0d1321';p.fillRect(0,0,256,56)
    p.fillStyle='#f8fafc';p.fillRect(4,4,248,48);p.fillStyle='#1749ac';p.fillRect(4,4,28,48)
    p.fillStyle='#fff';p.font='bold 14px Arial';p.fillText('PL',9,46)
-   p.fillStyle='#11151c';p.font='bold 42px Arial';p.fillText(['PO XV70','PO AU15','PO B6','PO 350Z'][i],43,43)
+   p.fillStyle='#11151c';p.font='bold 42px Arial';p.fillText(['PO XV70','PO AU15','PO B6','PO 350Z','PO E36','PO A4','PO LEON'][i],43,43)
    let tex=new T.CanvasTexture(plate);tex.colorSpace=T.SRGBColorSpace
-   put(shell,new T.Mesh(new T.PlaneGeometry(.54,.124),new T.MeshBasicMaterial({map:tex})),0,.49,L+.05)
+   put(shell,new T.Mesh(new T.PlaneGeometry(.54,.124),new T.MeshBasicMaterial({map:tex})),0,plateY[i],L+.03)
   }
   templates[i]=shell
  }
@@ -161,43 +167,71 @@ function makeCar(i){
  o.userData.wheels=o.body.children.filter(p=>p.isGroup)
  o.rotation.order='YXZ'
  o.proxy=group(o);o.proxy.visible=false
- box(o.proxy,[0x78442c,0x095cb1,0x14171c,0xe76519][i],0,.56,0,1.82,.9,2*L)
+ box(o.proxy,paints[i],0,.56,0,1.82,.9,2*L)
  box(o.proxy,glass,0,1.18,.34,1.51,.44,i===1?3:2.4)
- wheelBatch(o.proxy)
+ o.coats=[]
+ for(let part of [...o.body.children,...o.proxy.children])if(part.material===mat(paints[i])){
+  part.material=part.material.clone();o.coats.push(part.material)
+ }
+ repaint(o,hex)
  o.stop=new T.MeshBasicMaterial({color:0x9a0710})
  o.light=group(o);o.flash=group(o)
  o.light.visible=o.flash.visible=false
  for(let s of [-1,1]){
-  box(o,o.stop,s*.542,.851,L+.058,.442,.032,.006)
-  box(o.light,ice,s*.56,.682,-L-.06,.416,.065,.028).rotation.z=s*.15
-  box(o.light,ruby,s*.55,.895,L+.059,.5,.035,.02).rotation.z=s*.088
-  for(let t of [-1,1])box(o.flash,amber,s*.751,t>0?.796:.638,t*(L+.067),.136,.069,.038)
+  let y=lampY[i],w=specs[i][1]
+  const x=[.387,.364,.396,.44,.385,.48,.393][i]
+  rod(o,o.stop,[s*(x+.066),y-.049,L+.031],[s*(w*.82),y-.025,L+.031],.014)
+  if([2,4,5,6].includes(i))for(let f of [.433,.621])cyl(o.light,ice,s*f,.673,-L-.063,.062,.015,16).rotation.x=pi/2
+  else box(o.light,ice,s*.56,.682,-L-.058,.368,.045,.02).rotation.z=s*.15
+  rod(o.light,ruby,[s*x,y+.032,L+.032],[s*w*.84,y+.094,L+.032],.012)
+  rod(o.flash,amber,[s*w*.709,y+.016,L+.034],[s*w*.84,y+.027,L+.034],.02)
+  box(o.flash,amber,s*.719,.654,-L-.076,.076,.041,.013)
  }
  batch(o.light);batch(o.flash)
- box(o,o.stop,0,i===1?1.43:1.088,i===1?2.002:1.71,.42,.021,.023);batch(o)
+ let hatch=i===1||i===6
+ box(o,o.stop,0,hatch?specs[i][2]-.067:deck[i]+.075,hatch?specs[i][5]+.19:specs[i][6]-.043,.368,.018,.02);batch(o)
  o.beam=put(o,new T.Mesh(new T.PlaneGeometry(8,19),pool),0,.05,-L-6.65);o.beam.rotation.x=-pi/2;o.beam.visible=false
  let sh=new T.MeshBasicMaterial({color:0x060b16,transparent:true,opacity:.53,depthWrite:false})
  o.ground=put(scene,new T.Mesh(new T.CircleGeometry(1,28),sh));o.ground.rotation.order='YXZ';o.ground.rotation.x=-pi/2;o.ground.scale.set(1.17,L+.22,1)
  o.position.set(0,0,22);o.ground.position.set(0,.024,22);return o
 }
 function dropCar(o){
- scene.remove(o,o.ground);o.ground.material.dispose();o.ground.geometry.dispose();o.stop.dispose()
+ scene.remove(o,o.ground);o.ground.material.dispose();o.ground.geometry.dispose();o.stop.dispose();o.coats.forEach(m=>m.dispose())
  for(let p of o.children)if(p!==o.body)p.traverse(x=>{if(x.geometry)x.geometry.dispose()})
 }
 function syncCars(){
  let old=new Map(autos.map(o=>[o.serial,o]));autos.length=0
  for(let c of cars){
   let o=old.get(c.ID)
-  if(!o){o=makeCar(c.Model);o.serial=c.ID;o.position.set(c.X,c.Y,c.Z);o.rotation.y=-c.A}
+  if(!o){o=makeCar(c.Model,c.Paint||hexColor(c.Model));o.serial=c.ID;o.position.set(c.X,c.Y,c.Z);o.rotation.y=-c.A}
   old.delete(c.ID);autos.push(o)
  }
  for(let o of old.values())dropCar(o)
 }
+const paintInput=$('#paint'), swatches=$('#chips'),customPaint=new Map()
+function applyColor(save){
+ let hex=paintInput.value
+ if(autos.length)repaint(autos[0],hex)
+ $('#paintCode').textContent=hex.toUpperCase()
+ for(let sw of swatches.querySelectorAll('button'))sw.setAttribute('aria-pressed',String(sw.title===hex))
+ if(save){customPaint.set(model.value,hex);try{localStorage.setItem('pg-color-'+model.value,hex)}catch{}}
+}
+paintInput.oninput=()=>applyColor(true)
+$('#factory').onclick=()=>{paintInput.value=hexColor(+model.value);applyColor(true)}
+for(let hex of ['#46291e','#101217','#a3acb7','#f4f4ef','#cf1b29','#ef7018','#e5b924','#12684e','#0974e9','#512d86']){
+ let sw=document.createElement('button');sw.type='button';sw.title=hex;sw.style.background=hex
+ sw.setAttribute('aria-label','Lakier '+hex);sw.onclick=()=>{paintInput.value=hex;applyColor(true)}
+ swatches.insertBefore(sw,paintInput)
+}
 try{model.value=localStorage.getItem('pg-model')||'0'}catch{}
+if(!model.value)model.value='0'
 model.onchange=()=>{
  if(online)return
  if(autos.length)dropCar(autos.pop())
- autos.push(makeCar(+model.value))
+ let hex=customPaint.get(model.value)
+ try{hex=hex||localStorage.getItem('pg-color-'+model.value)}catch{}
+ paintInput.value=hex||hexColor(+model.value)
+ autos.push(makeCar(+model.value,paintInput.value));applyColor(false)
  try{localStorage.setItem('pg-model',model.value)}catch{}
 }
 let token='',id=0,players=[],cars=[],me,keys=new Set(),action='',yaw=0,orbit=0,online=false,last=0,avatars=new Map(),mode=-2
@@ -213,7 +247,7 @@ onkeyup=e=>keys.delete(e.code);onblur=()=>{keys.clear();action=''}
 let held=k=>+keys.has('Key'+k)
 async function poll(){
 let K=inputState()
-let body=JSON.stringify({Model:+model.value,Map:selected,Token:token,Name:$('#nick').value,K,Action:action||signals.shift(),Yaw:yaw});action=''
+let body=JSON.stringify({Model:+model.value,Paint:paintInput.value,Night:evening,Map:selected,Token:token,Name:$('#nick').value,K,Action:action||signals.shift(),Yaw:yaw});action=''
 try{
 let sent=performance.now();let r=await fetch('state',{method:'POST',headers:{'X-Game':'1'},body,signal:AbortSignal.timeout(2500)})
 if(!r.ok)throw Error(r.status===429?'Parking pełny':'Brak połączenia')
@@ -271,9 +305,15 @@ if(renderer.isWebGLRenderer&&quality.value!=='high'&&online){
   frameTime=frames=0
  }
 }
-if(!online){camera.position.set(-4+Math.sin(t*.25)*1.8,1.85,17.8);camera.lookAt(-1,1,22)}
+if(!online){
+ let spin=t*.21+.69, narrow=camera.aspect<1
+ let radius=narrow?Math.max(10.9,5.7/camera.aspect):5.7
+ camera.position.set(-radius*Math.sin(spin),2.27,22+radius*Math.cos(spin))
+ camera.lookAt(0,.78,22)
+ camera.setViewOffset(innerWidth,innerHeight,narrow?0:-innerWidth*.165,narrow?innerHeight*.32:0,innerWidth,innerHeight)
+}
 else{
-if(performance.now()-last>1500)releaseAll();if(performance.now()-last>1500)prevHud='';if(performance.now()-last>1500)$('#info').textContent='Utracono połączenie…'
+if(camera.view?.enabled)camera.clearViewOffset();if(performance.now()-last>1500)releaseAll();if(performance.now()-last>1500)prevHud='';if(performance.now()-last>1500)$('#info').textContent='Utracono połączenie…'
 let turn=(held('R')-held('Q'))*dt*2.35
 if(mode<0)yaw+=turn;else if(turn)orbit+=turn;else if(!look&&!keys.has('KeyC'))orbit*=Math.exp(-dt*2)
 cars.forEach((c,i)=>{let o=autos[i];let age=Math.max(0,Math.min(.18,(performance.now()-serverTime-timeOffset+14)*.001))
@@ -324,15 +364,15 @@ frame()
 function flatRenderer(){
 let domElement=document.createElement('canvas'),g=domElement.getContext('2d')
 return {domElement,setSize(w,h){domElement.width=w;domElement.height=h},render(){
-let w=innerWidth,h=innerHeight,scale=Math.min(w/22,h/18),center=online?(mode>=0?autos[mode]:avatars.get(id)).position:v(-4,0,24)
+let w=innerWidth,h=innerHeight,scale=Math.min(w/22,h/18),center=online?(mode>=0?autos[mode]:avatars.get(id)).position:v(0,0,22)
 function rect(c,x,z,a,b){g.fillStyle=c;g.fillRect(x,z,a,b)}
 function circle(c,x,y,r){g.fillStyle=c;g.beginPath();g.arc(x,y,r,0,2*pi);g.fill()}
-rect('#162331',0,0,w,h);g.save();g.translate(w*.5,h*.55);g.scale(scale,scale);g.rotate(online?-angle:0);g.translate(-center.x,-center.z)
+rect('#162331',0,0,w,h);g.save();g.translate(online?w*.5:w*(w>h?.7:.5),online?h*.55:h*(w>h?.5:.157));g.scale(scale,scale);g.rotate(online?-angle:0);g.translate(-center.x,-center.z)
 rect('#bd5457',-100.4,-80.4,200.8,160.8);rect(evening?'#20283f':'#424d5c',-100,-80,200,160)
 for(let s of [-1,1]){for(let x=-46;x<=46;x+=4)rect('#bec8cd',x,24*s-3,.07,6);rect('#efb353',-48,27*s,96,.1);for(let x=-48;x<=48;x+=4)rect('#eee',x,18*s,1.8,.09)}
 let idx=0;for(let item of mapItems)paintItem(g,item,false,item[0]>=19?++idx:0)
 for(let m of tracks)if(m.position.y>0)rect('#222b37',m.position.x,m.position.z,.22,.33)
-autos.forEach((o,j)=>{let i=o.kind,color=['#a65d36','#207dde','#1b2029','#ff812e'][i],l=lengths[i]
+autos.forEach((o,j)=>{let i=o.kind,color=o.hex,l=lengths[i]
 g.save();g.translate(o.position.x,o.position.z);g.rotate(-o.rotation.y);if(o.position.y>.1){rect("#171e2b",-.95,-l+.22*o.position.y,1.9,2*l);let k=1+Math.min(.38,o.position.y*.055);g.scale(k,k)}
 for(let s of [-1,1])for(let t of [-1,1])rect('#111',s*.9-.12,t*1.38-.36,.24,.72)
 g.fillStyle=color;g.beginPath();g.roundRect(-.93,-l,1.86,l*2,.32);g.fill();rect('#142b3c',-.83,-1.23,1.66,i===1?3.35:2.91);rect('#538399',-.7,-1.15,1.4,.7);rect('#35566e',-.7,i===1?1.66:.96,1.4,.43);rect(color,-.68,-.38,1.36,i===1?2:1.28)

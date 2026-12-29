@@ -20,7 +20,7 @@ func TestParking(t *testing.T) {
 	defer server.Close()
 	tokens := map[string]string{}
 	send := func(name, k, a string) ([]Player, []Car) {
-		data, _ := json.Marshal(Input{Token: tokens[name], Name: name, Model: int(name[0]-'A') % 4, K: k, Action: a})
+		data, _ := json.Marshal(Input{Token: tokens[name], Name: name, Model: int(name[0]-'A') % 7, Paint: []string{"#46291e", "#6280fe", "#zzzzzz"}[int(name[0]-'A')%3], Night: name == "G", K: k, Action: a})
 		req, _ := http.NewRequest("POST", server.URL, bytes.NewReader(data))
 		req.Header.Set("X-Game", "1")
 		resp, err := server.Client().Do(req)
@@ -69,6 +69,14 @@ func TestParking(t *testing.T) {
 	_, cs = send("B", "", "v")
 	if !cs[3].Lights || !cs[1].Hazard {
 		t.Fatal("signals")
+	}
+	if cs[0].Paint != "#46291e" || cs[1].Paint != "#6280fe" || cs[2].Paint != "" || !cs[6].Lights || cs[0].Lights {
+		t.Fatal("paint / time")
+	}
+	for i, c := range cs {
+		if c.Model != i%7 {
+			t.Fatal("model", i)
+		}
 	}
 	t.Log("10 cars, 10 drivers, synced lights")
 	send("D", "", "e")
