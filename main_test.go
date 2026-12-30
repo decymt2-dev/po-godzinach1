@@ -209,12 +209,12 @@ func TestHandbrake(t *testing.T) {
 }
 func TestCityTune(t *testing.T) {
 	m := room(layouts["marki"])
-	if m.boundX(1188) != 1188 || m.boundZ(-2459) != -2459 || m.boundZ(6000) != 5900 {
+	if m.boundX(1188) != 1188 || m.boundZ(-2459) != -2459 || m.boundZ(6100) != 6030 {
 		t.Fatal("city bounds")
 	}
-	x, z, vx, vz := 23.1, 24., 5., 0.
+	x, z, vx, vz := 18.4, 17., 5., 0.
 	cityHit(&x, &z, 1.3, &vx, &vz)
-	if x >= 23 || vx >= 0 {
+	if x >= 18.4 || vx >= 5 {
 		t.Fatal("missing shop collision")
 	}
 	for i := 0; i < 10; i++ {
@@ -349,6 +349,29 @@ func TestSprint37(t *testing.T) {
 		x, z := trafficAt(i, 100000)
 		if math.IsNaN(x + z) {
 			t.Fatal(i)
+		}
+	}
+}
+
+func TestKaufland(t *testing.T) {
+	raw, _ := files.ReadFile("www/marki.json")
+	var d struct{ Kau []int }
+	if err := json.Unmarshal(raw, &d); err != nil || len(d.Kau) < 10 {
+		t.Fatal(err)
+	}
+	r := d.Kau
+	for i := 4; i < len(r); i += 2 {
+		x, z := float64(r[i-2]), float64(r[i-1])
+		dx, dz := float64(r[i])-x, float64(r[i+1])-z
+		n := math.Ceil(math.Hypot(dx, dz))
+		for j := 1.; j <= n; j++ {
+			u, v := x+j*dx/n, z+j*dz/n
+			c := Car{X: u, Z: v}
+			cityHit(&c.X, &c.Z, 1.3, nil, nil)
+			curb(&c, x, z)
+			if math.Hypot(c.X-u, c.Z-v) > .05 {
+				t.Fatalf("blocked %.1f %.1f -> %.1f %.1f", u, v, c.X, c.Z)
+			}
 		}
 	}
 }

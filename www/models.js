@@ -13,8 +13,8 @@ const paints=[0x46291e,0x0974e9,0x191b21,0xf66b17,0x38469b,0x9caab5,0xce1828,0xe
 // Half-length and width, roof height, front overhang, wheelbase, roof ends, rear glass foot.
 const specs=[
  [2.443,.92,1.445,.975,2.825,-.37,.79,1.855],
- [2.298,.88,1.49,.94,2.6,-.38,1.74,2.19],
- [2.383,.91,1.472,.96,2.71,-.41,.98,1.78],
+ [2.298,.88,1.49,.94,2.6,-.405,1.67,2.206],
+ [2.383,.91,1.472,.96,2.71,-.442,.889,1.746],
  [2.155,.915,1.31,.81,2.65,-.28,.49,1.876],
  [2.216,.849,1.388,.805,2.70,-.47,.91,1.505],
  [2.274,.883,1.43,.95,2.65,-.43,.86,1.655],
@@ -51,7 +51,20 @@ function car(i,style=0){
   let side=[[0,.144],[.82,.144],[.937,.178],[.974,.24],[.991,.423],[1,y-.216],[.998,y-.137],[.987,y-.076],[.961,y-.038],[.92,y-.012],[.844,y],[.62,y+.014],[.28,y+.021],[0,y+.024]]
   return [...side.map(([x,t])=>[-x*w*u,t,z]),...side.slice(1,-1).reverse().map(([x,t])=>[x*w*u,t,z]),[0,.144,z]]
  }
- skin(g,c,rows.map(section))
+ // Cut the corners of panel sections in both directions. Preserve the
+ // perimeter so lamps, boot lid, windshield and grille stay flush.
+ function fair(points){
+  const out=[points[0]]
+  for(let j=1;j<points.length;j++){
+   let l=points[j-1],r=points[j]
+   for(let f of [.22,.78])out.push(l.map((v,k)=>v+(r[k]-v)*f))
+  }
+  out.push(points.at(-1));return out
+ }
+ if(a||b){
+  const body=fair(rows).map(r=>fair(section(r)))
+  skin(g,c,body)
+ }else skin(g,c,rows.map(section))
  for(let r of [rows[0],rows.at(-1)])face(g,c,...section(r).slice(1,-1))
  // Cambered windshield, roof and rear glass with flush painted side rails.
  const crown=(z,width,y,curve=.045)=>span.map(t=>[width*t,y+curve*(1-t*t),z])
@@ -64,10 +77,22 @@ function car(i,style=0){
   skin(g,glass,rows.map(r=>r.slice(2,-2)))
   skin(g,c,rows.map(r=>r.slice(0,3)));skin(g,c,rows.map(r=>r.slice(-3)))
  }
- skin(g,c,roofRows)
+ if(a||b){
+  // Ease the roof transitions and recess the glass between painted rails.
+  const profile=roofRows.map(r=>[r[0][2],Math.abs(r[0][0]),r[0][1]])
+  skin(g,c,fair(profile).map(row=>crown(...row)))
+ }else skin(g,c,roofRows)
  if(a){
-  box(g,black,0,h+.012,.54,1.031,.014,1.22)
-  box(g,glass,0,h+.021,.54,.993,.01,1.18).name='Szyberdach Auris'
+  for(let [m,width,off,depth] of [[black,.524,.004,.64],[glass,.502,.006,.617]]){
+   skin(g,m,[-1,-.8,-.4,0,.4,.8,1].map(t=>{
+    let z=.578+t*depth
+    let j=roofRows.findIndex(r=>r[0][2]>=z)
+    let [l,r]=[roofRows[j-1][0],roofRows[j][0]],f=(z-l[2])/(r[2]-l[2])
+    let u=Math.abs(l[0]+(r[0]-l[0])*f)
+    return crown(z,width,l[1]+(r[1]-l[1])*f+.045*(1-(width/u)**2)+off,.045*(width/u)**2)
+   }))
+   g.children.at(-1).name='Szyberdach Auris'
+  }
  }
  if(hatch){
   box(g,c,0,h-.049,end+.068,w*1.52,.053,.224)
@@ -96,7 +121,13 @@ function car(i,style=0){
   rod(g,dark,P(.81,.985,-.84),P(.966,1.021,-.825),.032)
   oval(g,c,s*.976,1.036,-.83,.133,.067,.079)
   oval(g,glass,s*.983,1.04,-.777,.105,.051,.035)
-  rod(g,c,P(w,.719,-L+.675),P(w,.795,L-.659),.014)
+  if(a||b){
+   const shoulder=[[.21,.97,.755],[.49,.994,.768],[over,1,.783],[L,.992,.795],[2*L-.63,.998,.826],[2*L-.32,.993,.845]]
+   skin(g,c,shoulder.map(([d,u,y])=>[P(w*u,y-.041,d-L),P(w*u+.013,y,d-L),P(w*u,y+.012,d-L)]))
+   const q=b?.52:.882
+   rod(g,seal,P(w*.911,H-.052,rear-q),P(w*.775,h-.086,end-.017),.016)
+   rod(g,white,P(.943,1.031,-.906),P(1.054,1.036,-.882),.008)
+  }else rod(g,c,P(w,.719,-L+.675),P(w,.795,L-.659),.014)
   rod(g,metal,P(w*.989,.243,-.956),P(w*.989,.243,.923),.012)
   if(bmw||leon)box(g,dark,s*w,.51,0,.019,.053,2.05)
   for(let z of zcar?[-.963,.55]:[-.966,.18,.929])rod(g,seal,P(w*.989,.268,z),P(w*.996,belt-.073,z),.005)
@@ -105,7 +136,7 @@ function car(i,style=0){
    let wheel=group(g,s*(w-.075),.342,z);wheel.rotation.order='YXZ';g.userData.wheels.push(wheel)
    let arch=put(g,new T.Mesh(new T.TorusGeometry(.37,.017,6,28,pi+.41),mat(c)),s*(w+.006),.341,z)
    arch.rotation.order='YXZ';arch.rotation.y=pi/2;arch.rotateZ(-.205)
-   let disk=(x,r,depth,color)=>{let o=cyl(wheel,color,x*s,0,0,r,depth,28);o.rotation.z=pi/2}
+   let disk=(x,r,depth,color)=>{let o=cyl(wheel,color,x*s,0,0,r,depth,a||b?40:28);o.rotation.z=pi/2}
    disk(0,.343,.201,0x111419);disk(.105,.254,.014,0x31373d);disk(.113,.194,.008,0x737980)
    rim(wheel,metal,s*.123,0,0,.247,.011,true);rim(wheel,0x21242a,s*.104,0,0,.303,.005,true)
    let n=style?[0,5,8,16,6][style]:[10,5,8,6,12,9,5,10,6][i]
@@ -207,6 +238,8 @@ function car(i,style=0){
   face(g,lens,p(x,.026,.004),p(outer,upper,.004),p(outer,-.058,.004),p(x+.083,-.079,.004))
   let wing=[[outer,.004,upper,-.058],[w*.918,-.052,upper+.01,-.062],[w*.969,-.136,upper+.025,-.054],[w*.996,-.26,zcar?.213:.115,-.015],[w*1.001,-.368,zcar?.238:.1,.066]]
   if(bmw||audi)wing=wing.slice(0,4)
+  if(a||b)wing=fair(wing)
+  if(b)wing=wing.map(([u,d,t,l])=>[u,d,t,l-.025])
   skin(g,lens,wing.map(([u,d,t,b])=>[p(u,t,d),p(u,b,d)]))
   if(i===0||a||leon)skin(g,0xe7d9d4,wing.map(([u,d,t,b])=>[p(u+.004,t*.68,d+.001),p(u+.004,t*.38+b*.39,d+.001)]))
   if(a||tour||suv){
@@ -347,7 +380,7 @@ function car(i,style=0){
  box(g,silver,0,plateY[i]+.087,L+.023,.571,.011,.013)
  if(a){
   rod(g,black,[0,1.083,L+.005],[.327,1.121,L-.027],.012)
-  box(g,c,0,h-.006,end+.062,1.38,.05,.214)
+  oval(g,c,0,h-.018,end+.067,.713,.036,.142)
   box(g,red,0,h-.025,end+.175,.431,.022,.015)
  }
  if(a||tour||suv){

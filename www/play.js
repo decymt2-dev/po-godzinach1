@@ -270,8 +270,26 @@ marks.count=0;marks.frustumCulled=false
 let stats='',ping=0,frameCount=0,measuredAt=0,lastStep=60,prevHud=''
 
 let drive='WASD · jazda &nbsp; B · hamulec &nbsp; SPACJA · ręczny &nbsp; E · wysiądź po zatrzymaniu &nbsp; Q / R · kamera',walk=$('footer').innerHTML
-onkeydown=e=>{if(!online)return;keys.add(e.code);let k=e.key.toLowerCase();if(!e.repeat&&['e','f','j','k'].includes(k))action=k;else if(!e.repeat&&mode>=0&&['l','v'].includes(k))signals.push(k)}
-onkeyup=e=>keys.delete(e.code);onblur=()=>{keys.clear();action=''}
+const keyboard=$('#keyboard'), arrows={ArrowUp:'KeyW',ArrowLeft:'KeyA',ArrowDown:'KeyS',ArrowRight:'KeyD'}
+const originalDrive=drive,originalWalk=walk
+function refreshKeys(){
+ const label=keyboard.value==='arrows'?'↑ ← ↓ →':'WASD'
+ drive=originalDrive.replace('WASD',label);walk=originalWalk.replace('WASD',label)
+ $('footer').innerHTML=walk;keys.clear()
+}
+try{if(localStorage.getItem('pg-keyboard')==='arrows')keyboard.value='arrows'}catch{}
+keyboard.onchange=()=>{refreshKeys();try{localStorage.setItem('pg-keyboard',keyboard.value)}catch{}}
+refreshKeys()
+function controlCode(e){
+ if(arrows[e.code]){
+  if(keyboard.value!=='arrows')return null
+  e.preventDefault();return arrows[e.code]
+ }
+ if(keyboard.value==='arrows'&&['KeyW','KeyA','KeyS','KeyD'].includes(e.code))return null
+ return e.code
+}
+onkeydown=e=>{if(!online)return;const code=controlCode(e);if(!code)return;keys.add(code);let k=e.key.toLowerCase();if(!e.repeat&&['e','f','j','k'].includes(k))action=k;else if(!e.repeat&&mode>=0&&['l','v'].includes(k))signals.push(k)}
+onkeyup=e=>{if(online)keys.delete(controlCode(e))};onblur=()=>{keys.clear();action=''}
 let held=k=>+keys.has('Key'+k)
 async function poll(){
 let K=inputState()

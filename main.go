@@ -160,6 +160,28 @@ func (m *Room) spawn(p *Player, model int) {
 		model = 0
 	}
 	best := -1.
+	if m.track.ID == "marki" {
+		// Angle bays towards the central aisle. Keep the driver's door accessible.
+		a := 57. * math.Pi / 180
+		sn, cs := math.Sincos(a)
+		var cx, cz float64
+		for _, u := range []float64{6, 10, 14, 18, 2, -2, -6, -10, -14, -18} {
+			x, z := 9-cs*u-sn*7, 11+sn*u-cs*7
+			gap := 1000.
+			for _, c := range m.cars {
+				gap = math.Min(gap, math.Hypot(c.X-x, c.Z-z))
+			}
+			if gap > best {
+				cx, cz, best = x, z, gap
+			}
+			if gap >= 3.9 {
+				break
+			}
+		}
+		p.X, p.Z = cx, cz+3
+		m.cars = append(m.cars, Car{Fuel: 100, ID: p.ID, owner: p.ID, Model: model, X: cx, Z: cz, A: a})
+		return
+	}
 	for _, z := range []float64{22, 29} {
 		for _, x := range []float64{0, -4, 4, -8, 8} {
 			gap := 1000.
@@ -1060,13 +1082,13 @@ func (m *Room) timeLap(p *Player, c *Car, x, z float64, now time.Time) {
 // Marki uses a metre grid, with the origin beside the supermarket.
 func (m *Room) boundX(x float64) float64 {
 	if m.track.ID == "marki" {
-		return math.Max(-2160, math.Min(1870, x))
+		return math.Max(-2870, math.Min(1870, x))
 	}
 	return capv(x, 98)
 }
 func (m *Room) boundZ(z float64) float64 {
 	if m.track.ID == "marki" {
-		return math.Max(-2610, math.Min(5900, z))
+		return math.Max(-2610, math.Min(6030, z))
 	}
 	return capv(z, 78)
 }
@@ -1170,7 +1192,7 @@ func initRoad(drive []int) {
 	checkpoints = append(checkpoints, end)
 }
 func sprint(p *Player, c *Car, now time.Time) {
-	if math.Hypot(c.X, c.Z-22) < 16 {
+	if math.Hypot(c.X-9, c.Z-11) < 23 {
 		p.ready = true
 		p.Next = 0
 		p.Lap = 0
@@ -1262,6 +1284,15 @@ var cityBlocks = func() map[[2]int][][4]int {
 	if err = json.Unmarshal(raw, &data); err != nil {
 		panic(err)
 	}
+	extra, err := files.ReadFile("www/streets.json")
+	if err != nil {
+		panic(err)
+	}
+	var more [][]int
+	if err = json.Unmarshal(extra, &more); err != nil {
+		panic(err)
+	}
+	data.Roads = append(data.Roads, more...)
 	initRoad(data.Drive)
 	for i, l := range data.Pads {
 		a := float64(l[2]) * math.Pi / 180
@@ -1289,6 +1320,9 @@ var cityBlocks = func() map[[2]int][][4]int {
 		s.z -= s.cos * (float64(l[4]) + d)
 		s.width = d
 		s.half = math.Min(32, float64(l[3]))
+		if l[0] == -2555 {
+			s.half = 54
+		}
 		stores = append(stores, s)
 	}
 	grid := map[[2]int][][4]int{}

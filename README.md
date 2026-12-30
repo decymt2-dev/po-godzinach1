@@ -1,4 +1,4 @@
-# Po godzinach 1.0
+# Po godzinach 1.1
 
 [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/decymt2-dev/po-godzinach1)
 
@@ -54,3 +54,9 @@ Wybór pogody dotyczy własnego auta przy dołączaniu. Deszcz obniża przyczepn
 64 samochody ruchu ulicznego jadą po ustalonych torach na podstawie zegara serwera. Ich pozycje są obliczane po obu stronach, a graczom wyświetlają się tylko pojazdy do 155 m. Uproszczone kolizje spowalniają gracza. Ruch nie interpretuje sygnalizacji ani pierwszeństwa.
 
 Czasy dla sprint37 są zapisywane tym samym serwerowym mechanizmem co drift, z wartością 100000000 minus czas w milisekundach, by większa wartość zawsze oznaczała lepszy wynik. W interfejsie widać minuty, sekundy i milisekundy.
+
+## 1.1 – Birżańska i klawiatura
+
+Wybierz WASD lub strzałki w polu Sterowanie. Ustawienie dotyczy chodzenia i jazdy. Spacja nadal obsługuje ręczny, B hamulec, E wsiadanie. Układ jest zapamiętywany lokalnie. Układ dotykowy działa niezależnie.
+
+Nowe drogi z OpenStreetMap w pliku www/streets.json używają słownika nazw z www/marki.json. Różowa linia pokazuje odgałęzienie do Kauflandu przez Naczelnikowską. Turkusowa nadal prowadzi do pracy. Przebieg i kierunki są uproszczone. Nie wszystkie ulice boczne mają kontynuację. Obrysy sklepów i stanowiska parkingowe dopasowano do gry. Uproszczone oznaczenia magazynu są dekoracją. Testy serwera sprawdzają oba dojazdy.

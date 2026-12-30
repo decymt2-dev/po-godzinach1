@@ -42,7 +42,7 @@ async function refresh(){
 function mapStatus(){
  let here=choice.value==='marki'
  $('#sprintRow').hidden=!here;$('#cityCredit').hidden=!here;$('#edit').disabled=here
- $('#err').textContent=(here?'Start przy ALDI. Czas od Szpitalnej do parkingu przy Zabranieckiej 37. Turkusowa trasa do Warszawy. Dotknij mapy raz, by zobaczyć Marki, drugi raz, by zobaczyć całą trasę. ':'')+'Ranking jest publiczny. Użyj pseudonimu.'
+ $('#err').textContent=(here?'Start przy ALDI. Czas od Szpitalnej do parkingu przy Zabranieckiej 37. Turkusowa linia do pracy, różowa do Kauflandu. Dotknij mapy raz, by zobaczyć Marki, drugi raz, by zobaczyć całą trasę. ':'')+'Ranking jest publiczny. Użyj pseudonimu.'
 }
 choice.onchange=()=>{remember(choice.value);mapStatus()}
 $('#share').onclick=async()=>{let u=mapLink(choice.value);try{await navigator.clipboard.writeText(u);$('#err').textContent='Link do mapy skopiowany.'}catch{prompt('Skopiuj link do mapy',u)}}
@@ -112,7 +112,10 @@ $('form').onsubmit=async e=>{
  try{
   wet=weather.value==='rain'
   let track=await fetchJSON('maps?id='+encodeURIComponent(choice.value))
-  if(track.id==='marki'&&!city)startCity(await fetchJSON('marki.json?v=10'))
+  if(track.id==='marki'&&!city){
+   const [base,more]=await Promise.all([fetchJSON('marki.json?v=11'),fetchJSON('streets.json?v=11')])
+   base.roads.push(...more);startCity(base)
+  }
   remember(track.id);installMap(track.items);setEvening(cycle.value==='night');poll()
  }catch(e){$('#err').textContent=e.message;$('#join').disabled=false}
 }

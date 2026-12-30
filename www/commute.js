@@ -29,6 +29,10 @@ function workSite(parent,data,sign){
   box(g,0x1c2a35,i,1.63,20.65,3,3.25,.25)
   for(let j=0;j<7;j++)box(g,0xa9b3b8,i,.29+j*.42,20.8,2.84,.36,.15)
  }
+ sign(g,'SOLID SECURITY','#102c55','white',9,5,20.62,10.8,2.22)
+ sign(g,'MAGAZYN','#c32034','white',9,3.52,22.64,8.5,.84)
+ sign(g,'SOLID SECURITY','#102c55','white',15,5,6.83,10,2.12).rotation.y=pi
+ sign(g,'MAGAZYN','#c32034','white',15,3.46,6.83,8,.88).rotation.y=pi
  sign(g,'2K PARTNER','#16334b','white',-2,5,20.62,10,2.22)
  sign(g,'37','#153a61','white',22,4.5,6.9,2,1.7).rotation.y=pi
  sign(g,'ZABRANIECKA  37','#193450','#fff',-3,4.9,7.38,14,1.82).rotation.y=pi
