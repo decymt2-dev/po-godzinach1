@@ -13,8 +13,11 @@ async function fetchJSON(url,options){
 const cycle=$('#timeOfDay')
 cycle.value=new URLSearchParams(location.search).get('time')|| (selected==='dusk'?'night':'day')
 if(!cycle.value)cycle.value='day'
+const weather=$('#weather')
+weather.value=new URLSearchParams(location.search).get('weather')==='rain'?'rain':'dry'
+weather.onchange=()=>remember(choice.value)
 cycle.onchange=()=>remember(choice.value)
-function mapLink(id){let url=new URL(location.href);url.searchParams.set('map',id);url.searchParams.set('time',cycle.value);return url.href}
+function mapLink(id){let url=new URL(location.href);url.searchParams.set('map',id);url.searchParams.set('time',cycle.value);url.searchParams.set("weather",weather.value);return url.href}
 function remember(id){selected=id;history.replaceState(null,'',mapLink(id))}
 async function refresh(){
  if(working)return
@@ -38,8 +41,8 @@ async function refresh(){
 }
 function mapStatus(){
  let here=choice.value==='marki'
- $('#cityCredit').hidden=!here;$('#edit').disabled=here
- $('#err').textContent=(here?'Start przy ALDI. Turkusowa trasa do Warszawy. Dotknij mapy raz, by zobaczyć Marki, drugi raz, by zobaczyć całą trasę. ':'')+'Ranking jest publiczny. Użyj pseudonimu.'
+ $('#sprintRow').hidden=!here;$('#cityCredit').hidden=!here;$('#edit').disabled=here
+ $('#err').textContent=(here?'Start przy ALDI. Czas od Szpitalnej do parkingu przy Zabranieckiej 37. Turkusowa trasa do Warszawy. Dotknij mapy raz, by zobaczyć Marki, drugi raz, by zobaczyć całą trasę. ':'')+'Ranking jest publiczny. Użyj pseudonimu.'
 }
 choice.onchange=()=>{remember(choice.value);mapStatus()}
 $('#share').onclick=async()=>{let u=mapLink(choice.value);try{await navigator.clipboard.writeText(u);$('#err').textContent='Link do mapy skopiowany.'}catch{prompt('Skopiuj link do mapy',u)}}
@@ -107,24 +110,29 @@ $('form').onsubmit=async e=>{
  e.preventDefault();if(working)return
  $('#nick').blur();$('#join').disabled=true;$('#err').textContent='Wczytuję trasę…'
  try{
+  wet=weather.value==='rain'
   let track=await fetchJSON('maps?id='+encodeURIComponent(choice.value))
-  if(track.id==='marki'&&!city)startCity(await fetchJSON('marki.json?v=9'))
+  if(track.id==='marki'&&!city)startCity(await fetchJSON('marki.json?v=10'))
   remember(track.id);installMap(track.items);setEvening(cycle.value==='night');poll()
  }catch(e){$('#err').textContent=e.message;$('#join').disabled=false}
 }
 refresh()
 $('#returnRank').onclick=()=>$('#leaders').close()
-$('#ranking').onclick=async()=>{
- const list=$('#scores'),key=choice.value
+$('#ranking').onclick=()=>leadersFor(false)
+$('#sprint').onclick=()=>leadersFor(true)
+async function leadersFor(isRace){
+ const list=$('#scores'),key=isRace?'sprint37':choice.value
+ $('#leaders small').textContent=isRace?'DO PRACY / TOP 20':'DRIFT / TOP 20'
+ $('#leaders p').textContent=isRace?'Najlepszy czas każdego nicku. Start na Szpitalnej, meta na parkingu 37. Zapis co 5 sekund.':'Najlepsza sesja każdego nicku na tej mapie. Zapis co 5 sekund.'
  $('#boardTitle').textContent=choice.selectedOptions[0]?.textContent.split('　')[0]||'Ranking'
  list.textContent='Wczytuję…';$('#leaders').showModal()
  try{
   let res=await fetchJSON('ranking?map='+encodeURIComponent(key))
   list.replaceChildren()
-  if(!res.length)list.textContent='Jeszcze bez wyników. Zdobądź pierwsze punkty w drifcie.'
+  if(!res.length)list.textContent=isRace?'Jeszcze bez czasów. Ukończ trasę bez wysiadania.':'Jeszcze bez wyników. Zdobądź pierwsze punkty w drifcie.'
   for(let row of res){
    const li=document.createElement('li'),points=document.createElement('b'),model=document.createElement('div')
-   points.textContent=row.points.toLocaleString('pl-PL')+' pkt'
+   points.textContent=isRace?raceTime((100000000-row.points)/1000):row.points.toLocaleString('pl-PL')+' pkt'
    model.textContent=names[row.model]
    li.append(points,document.createTextNode(row.nick),model);list.append(li)
   }

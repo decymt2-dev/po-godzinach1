@@ -109,3 +109,17 @@ button:disabled{opacity:.55}
 @media(max-width:600px){#cityNav{top:105px}#radar{width:86px;height:86px}#street{font-size:10px;max-width:105px}}
 @media(max-height:500px){#cityNav{top:102px;right:5px}#radar{width:67px;height:67px}#street{font-size:10px;padding:2px}#cityNav a{font-size:9px}}
 @media(max-height:375px){#cityNav{right:30%;top:6px}}
+#signals button[aria-pressed=true]{color:#102031;background:#bffc40}
+#signals button[hidden],#sprintRow[hidden]{display:none}
+#sprintRow span{font-size:11px;color:#acbdcf}
+#shower,#cockpit{position:fixed;inset:0;pointer-events:none;z-index:1;overflow:hidden}
+#shower{background:#20385426}
+#shower:after{content:'';position:absolute;inset:-120px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='137' height='108'%3E%3Cpath stroke='%23deefff' stroke-width='1.2' d='M9 33l-3 15 M32 7l-4 18 M74 61l-2 10 M103 17l-3 12 M131 81l-4 19 M49 84l-2 8 M114 42l-2 10'/%3E%3C/svg%3E");background-repeat:repeat;opacity:.38;animation:rainfall .45s linear infinite}
+@keyframes rainfall{to{transform:translateY(108px)}}
+#cockpit{background:linear-gradient(72deg,transparent 13%,#141922 13.4% 16%,transparent 16.4%),linear-gradient(-72deg,transparent 13%,#141922 13.4% 16%,transparent 16.4%);border-top:3vh solid #171d25}
+#dash{position:absolute;bottom:-6vh;left:-3%;width:106%;height:34vh;background:linear-gradient(#303b46 0%,#141c25 15%,#080e16 52%,#222c35 53%);border-top:4px solid #49515b;border-radius:38% 30% 0 0;text-align:center;padding-top:3vh}
+#dash strong{font:700 clamp(16px,3vh,30px) monospace;color:#e3fbff;text-shadow:0 0 10px #52b1ce}
+#dash:after{content:'';position:absolute;left:50%;top:1vh;width:34vh;height:34vh;transform:translateX(-50%) rotate(var(--turn));border:3vh solid #101519;box-shadow:0 0 0 2px #535d66,inset 0 0 0 2px #434d56;border-radius:50%;background:radial-gradient(circle,#262e39 26%,transparent 27%),linear-gradient(transparent 46%,#59606b 46% 48%,#14171e 48% 58%,transparent 58%)}
+#dash i{display:inline-block;width:4vh;height:4vh;background:repeating-conic-gradient(#b3dee6 0 3deg,transparent 4deg 25deg);border-radius:50%;margin:0 1vh;vertical-align:middle;border:2px solid #8a9eaf}
+@media(max-height:500px){#signals{display:none}.driving #signals{display:grid;grid-template-columns:repeat(2,65px);top:85px;gap:3px}#signals button{width:65px;font-size:10px;height:31px}}
+@media(max-width:580px){#race{top:84px;font-size:10px;padding:4px 6px}}

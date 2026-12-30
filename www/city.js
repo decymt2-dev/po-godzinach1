@@ -18,6 +18,7 @@ function startCity(data){
   if(j+2<trip.length)length+=Math.hypot(trip[j]-trip[j+2],trip[j+1]-trip[j+3])
   left[j]=length
  }
+ const fleet=traffic(trip,left)
  function distance(x,z){
   let nearest=Infinity,remaining=0
   for(let j=4;j<trip.length;j+=2){
@@ -146,13 +147,13 @@ function startCity(data){
  }
  function paving(g,roads){
   g.lineJoin=g.lineCap='round'
-  for(let [width,color] of [[3,'#a8a598'],[.47,'#d7d4be'],[0,'#444a52']]){
+  for(let [width,color] of [[3,'#a8a598'],[.47,'#d7d4be'],[0,wet?'#273644':'#444a52']]){
    g.strokeStyle=color
    for(let r of roads){g.lineWidth=r[1]+width;line(g,r)}
   }
   g.lineCap='butt';g.lineWidth=.21;g.setLineDash([3,5]);g.strokeStyle='#e3decb'
   for(let r of roads)if(r[1]>=9)line(g,r)
-  g.setLineDash([]);paintLots(g)
+  g.setLineDash([]);paintLots(g);forecourts(g,data,!renderer.isWebGLRenderer)
  }
  function tile(i,j){
   let x=i*W,z=j*W,grouping=group(scene)
@@ -162,7 +163,7 @@ function startCity(data){
    let canvas=document.createElement('canvas');canvas.width=canvas.height=quality.value==='high'?768:512
    let g=canvas.getContext('2d');g.scale(canvas.width/W,canvas.height/W);g.fillStyle='#58764d';g.fillRect(0,0,W,W);g.translate(-x,-z);paving(g,roads)
    let tex=new T.CanvasTexture(canvas);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=2
-   let ground=put(grouping,new T.Mesh(new T.PlaneGeometry(W+.01,W+.01),new T.MeshLambertMaterial({map:tex})),x+W/2,0,z+W/2)
+   let ground=put(grouping,new T.Mesh(new T.PlaneGeometry(W+.01,W+.01),wet?new T.MeshPhongMaterial({map:tex,shininess:27,specular:0x354357}):new T.MeshLambertMaterial({map:tex})),x+W/2,0,z+W/2)
    ground.rotation.x=-pi/2
    for(let [u,v,r,h] of houses){
     box(grouping,[0xb5b6b0,0xc3ac93,0xe3dbc9][Math.abs(u+v)%3],u,h/2,v,r*2,h,r*2)
@@ -170,8 +171,10 @@ function startCity(data){
     for(let b=1.8;b<h;b+=3)box(grouping,evening?0xf4cb84:0x51677b,u,b,v,r*2+.05,.95,r*2+.05)
    }
    const inside=(u,v)=>Math.floor(u/W)===i&&Math.floor(v/W)===j
+   if(inside(...data.work))workSite(grouping,data,sign)
+   for(let p of data.fuel)if(inside(...p))petrol(grouping,p,sign)
    if(inside(...finish)){
-    let goal=group(grouping,finish[0],0,finish[1]);goal.rotation.y=-pi/2
+    let goal=group(grouping,finish[0],0,finish[1]);goal.rotation.y=pi/2-23*pi/180
     for(let side of [-1,1])box(goal,white,side*5,2.7,0,.24,5.4,.24)
     sign(goal,'META','#132735','#22ebe2',0,5.36,0,10.4,1.68)
    }
@@ -205,6 +208,7 @@ function startCity(data){
  function update(pos,heading,t){
   let {x,z}=pos,i=Math.floor(x/W),j=Math.floor(z/W)
   if(oldKey!==i+','+j)change(i,j)
+  fleet.move(pos,performance.now()-timeOffset)
   if(t-lastDraw<.085)return
   lastDraw=t
   const secs=(performance.now()-timeOffset)/1000
@@ -219,6 +223,8 @@ function startCity(data){
   })
   let streetName=lot?'Parking '+brands[lot.k]:nearest(x,z,near).title||'Marki'
   if(z>1450&&streetName==='Marki')streetName=z<3000?'Ząbki':'Warszawa'
+  if(Math.hypot(x-finish[0],z-finish[1])<35)streetName='Zabraniecka 37'
+  if(data.pads.slice(2).some(([u,v])=>Math.hypot(x-u,z-v)<10))streetName='Paliwo • zatrzymaj się'
   streetName+=distance(x,z)
   if(street.textContent!==streetName)street.textContent=streetName
   street.dataset.south=z>1470?"1":"0"
@@ -229,6 +235,8 @@ function startCity(data){
    ctx.strokeStyle=main?'#fcba53':'#71859a';ctx.lineWidth=large?(main?19:7):r[1]+1;line(ctx,r)
   }
   ctx.strokeStyle='#22ebe2';ctx.lineWidth=large?4/s:4;ctx.lineJoin='round';line(ctx,trip)
+  for(let [u,v] of data.pads.slice(2)){ctx.fillStyle='#ffce51';ctx.fillRect(u-5/s,v-5/s,10/s,10/s)}
+  if(!large)for(let car of fleet.active){ctx.fillStyle='white';ctx.fillRect(car.x-2,car.z-2,4,4)}
   ctx.fillStyle='#ff4870';ctx.beginPath();ctx.arc(...finish,7/s,0,2*pi);ctx.fill()
   for(let {x:u,z:v,a,w,h} of lots){
    ctx.save();ctx.translate(u,v);ctx.rotate(a);ctx.fillStyle='#43d7f0'
@@ -238,7 +246,7 @@ function startCity(data){
   }
   if(full){
    ctx.font='bold 216px Arial';ctx.lineWidth=52;ctx.strokeStyle='#102236';ctx.fillStyle='white'
-   for(let [n,u,v] of [['Marki • ALDI',-1760,90],['Ząbki',1770,2440],['Janowiecka',356,3900],['Rzeczna',-2820,5240],['Zabraniecka',-380,5790]]){
+   for(let [n,u,v] of [['Marki • ALDI',-1760,90],['Ząbki',1770,2440],['Janowiecka',356,3900],['Rzeczna',-2820,5240],['Zabraniecka 37',-1720,5900]]){
     ctx.strokeText(n,u,v);ctx.fillText(n,u,v)
    }
   }else if(large){
@@ -255,6 +263,10 @@ function startCity(data){
  function flat(g){
   g.fillStyle=evening?'#21372e':'#58764d';g.fillRect(-2100,-2900,4500,9100)
   paving(g,near)
+  for(let {x,z,a} of fleet.active){
+   g.save();g.translate(x,z);g.rotate(a);g.fillStyle='#bbc3d2';g.fillRect(-.9,-2,1.8,4)
+   g.fillStyle='#192e43';g.fillRect(-.8,-1,1.6,2);g.fillStyle='#ff4531';g.fillRect(-.82,1.8,1.64,.2);g.restore()
+  }
   for(let {x,z,a,w,h,b,k} of lots){
    g.save();g.translate(x,z);g.rotate(a);let r=Math.min(w,32)
    g.fillStyle='#ded9ce';g.fillRect(-r,-h-b,2*r,b)

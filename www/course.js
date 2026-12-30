@@ -61,6 +61,12 @@ function buildObject(g,k,x,z){
 }
 function raceDisplay(c){
  const panel=$('#race'),goal=c&&gates[me.Next]
+ if(city&&c){
+  panel.hidden=false
+  const msg=me.Next?'⏱ '+raceTime(me.Lap):me.Laps?'META '+raceTime(me.Previous):'START · Szpitalna'
+  panel.textContent=msg+' · ⛽ '+Math.ceil(c.Fuel)+'%'
+  return
+ }
  if(targetMarker)targetMarker.visible=!!goal
  if(!goal){panel.hidden=true;return}
  panel.hidden=false

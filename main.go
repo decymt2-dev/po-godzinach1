@@ -30,7 +30,7 @@ type Input struct {
 	Rim, Drop                   int
 	Wing                        bool
 	Paint                       string
-	Night                       bool
+	Night, Rain                 bool
 	Model                       int
 	Token, Name, K, Action, Map string
 	Yaw                         float64
@@ -39,6 +39,7 @@ type Player struct {
 	ID, Car, HP, Hits       int
 	Name, Anim              string
 	X, Z, A, T, Score, Down float64
+	ready                   bool
 	last                    time.Time
 	k                       string
 	cool                    float64
@@ -47,6 +48,8 @@ type Player struct {
 	lapStart                time.Time
 }
 type Car struct {
+	Wet                    bool
+	Fuel                   float64
 	Rim, Drop              int
 	Wing                   bool
 	Paint                  string
@@ -76,6 +79,7 @@ func (m *Room) leave(p *Player) {
 		p.X = m.boundX(c.X - 1.6*math.Cos(c.A))
 		p.Z = m.boundZ(c.Z - 1.6*math.Sin(c.A))
 		p.Car = -1
+		p.ready = false
 		p.Lap = 0
 		p.Next = 0
 		p.lapStart = time.Time{}
@@ -175,7 +179,7 @@ func (m *Room) spawn(p *Player, model int) {
 			break
 		}
 	}
-	m.cars = append(m.cars, Car{ID: p.ID, owner: p.ID, Model: model, X: p.X, Z: p.Z - 3, Lights: m.track.ID == "dusk"})
+	m.cars = append(m.cars, Car{Fuel: 100, ID: p.ID, owner: p.ID, Model: model, X: p.X, Z: p.Z - 3, Lights: m.track.ID == "dusk"})
 }
 
 // Keep any borrowed vehicle in play if its original owner disconnects.
@@ -314,11 +318,17 @@ func (m *Room) step() {
 			c.Spin += (target - c.Spin) * dt * (10 - 4*c.Slip)
 			c.A += c.Spin * dt
 			grip := 7.4 - 6.65*c.Slip
+			if c.Wet {
+				grip *= .72
+			}
 			sn, cs = math.Sincos(c.A)
 			v = c.Vx*sn - c.Vz*cs
 			side := c.Vx*cs + c.Vz*sn
 			acc := axis(k, "w", "s")
 			power := [...]float64{11, 10, 10.5, 12, 11.6, 10.9, 10.8, 10.7, 10.3}[c.Model]
+			if m.track.ID == "marki" && c.Fuel <= 0 {
+				power = 3
+			}
 			if acc*v < 0 {
 				power = 20
 			}
@@ -391,6 +401,7 @@ func (m *Room) step() {
 		if m.track.ID == "marki" {
 			cityHit(&c.X, &c.Z, 1.3, &c.Vx, &c.Vz)
 			curb(c, oldX, oldZ)
+			roadDrive(c, driver, simulationMS)
 			if c.X != m.boundX(c.X) {
 				c.X = m.boundX(c.X)
 				c.Vx *= -.28
@@ -468,6 +479,7 @@ func state(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		car.Lights = in.Night
+		car.Wet = in.Rain
 		if in.Rim >= 0 && in.Rim <= 4 {
 			car.Rim = in.Rim
 		}
@@ -1048,7 +1060,7 @@ func (m *Room) timeLap(p *Player, c *Car, x, z float64, now time.Time) {
 // Marki uses a metre grid, with the origin beside the supermarket.
 func (m *Room) boundX(x float64) float64 {
 	if m.track.ID == "marki" {
-		return math.Max(-1700, math.Min(1870, x))
+		return math.Max(-2160, math.Min(1870, x))
 	}
 	return capv(x, 98)
 }
@@ -1121,8 +1133,124 @@ func curb(c *Car, oldX, oldZ float64) {
 	}
 }
 
+// Server-authoritative sprint. Only a fresh start at ALDI can arm the clock.
+const sprintID = "sprint37"
+const raceScale = 100000000
+
+type roadPoint struct{ x, z, d float64 }
+
+var route []roadPoint
+var checkpoints []roadPoint
+var pumps []roadPoint
+
+func roadAt(d float64) (roadPoint, float64, float64) {
+	j := sort.Search(len(route), func(i int) bool { return route[i].d >= d })
+	j = max(1, min(len(route)-1, j))
+	a, b := route[j-1], route[j]
+	dx, dz := (b.x-a.x)/(b.d-a.d), (b.z-a.z)/(b.d-a.d)
+	return roadPoint{a.x + dx*(d-a.d), a.z + dz*(d-a.d), d}, dx, dz
+}
+func initRoad(drive []int) {
+	for j := 2; j < len(drive); j += 2 {
+		p := roadPoint{float64(drive[j]), float64(drive[j+1]), 0}
+		if n := len(route); n > 0 {
+			a := route[n-1]
+			p.d = a.d + math.Hypot(p.x-a.x, p.z-a.z)
+			if p.d == a.d {
+				continue
+			}
+		}
+		route = append(route, p)
+	}
+	end := route[len(route)-1]
+	for d := 70.; d < end.d-90; d += 180 {
+		p, _, _ := roadAt(d)
+		checkpoints = append(checkpoints, p)
+	}
+	checkpoints = append(checkpoints, end)
+}
+func sprint(p *Player, c *Car, now time.Time) {
+	if math.Hypot(c.X, c.Z-22) < 16 {
+		p.ready = true
+		p.Next = 0
+		p.Lap = 0
+		p.lapStart = time.Time{}
+		return
+	}
+	if !p.ready {
+		return
+	}
+	if p.Next > 0 {
+		p.Lap = now.Sub(p.lapStart).Seconds()
+	}
+	goal := checkpoints[p.Next]
+	if math.Hypot(goal.x-c.X, goal.z-c.Z) > 10 {
+		return
+	}
+	if p.Next == 0 {
+		p.lapStart = now
+	}
+	p.Next++
+	if p.Next < len(checkpoints) {
+		return
+	}
+	if p.Lap > 160 && p.Lap < 86400 {
+		p.Laps++
+		p.Previous = p.Lap
+		if p.Best == 0 || p.Lap < p.Best {
+			p.Best = p.Lap
+		}
+		if p.Name != "" {
+			recordDrift(sprintID, p.Name, c.Model, raceScale-int(math.Round(p.Lap*1000)))
+		}
+	}
+	p.ready = false
+	p.Next = 0
+	p.Lap = 0
+	p.lapStart = time.Time{}
+}
+
+// Same timetable on all clients. No independent stream of NPC positions.
+func trafficAt(index int, ms int64) (float64, float64) {
+	span := route[len(route)-1].d - 240
+	d := math.Mod(float64(ms)*.012+float64(index)*span/32, 2*span)
+	side := 1.75
+	if d > span {
+		d = 2*span - d
+		side = -side
+	}
+	p, dx, dz := roadAt(120 + d)
+	return p.x - dz*side, p.z + dx*side
+}
+func roadDrive(c *Car, driver *Player, ms int64) {
+	if driver == nil {
+		return
+	}
+	speed := math.Hypot(c.Vx, c.Vz)
+	c.Fuel = math.Max(0, c.Fuel-speed/15000)
+	for _, p := range pumps {
+		if speed < 1.5 && math.Hypot(c.X-p.x, c.Z-p.z) < 10 {
+			c.Fuel = math.Min(100, c.Fuel+.45)
+		}
+	}
+	for i := 0; i < 64; i++ {
+		x, z := trafficAt(i, ms)
+		dx, dz := c.X-x, c.Z-z
+		d := dx*dx + dz*dz
+		if d > 0 && d < 6.25 {
+			if dot := dx*c.Vx + dz*c.Vz; dot < 0 {
+				c.Vx -= dot * dx / d
+				c.Vz -= dot * dz / d
+			}
+		}
+	}
+	sprint(driver, c, time.UnixMilli(ms))
+}
+
 var cityBlocks = func() map[[2]int][][4]int {
 	var data struct {
+		Drive  []int
+		Pads   [][5]int
 		Houses [][4]int
 		Roads  [][]int
 		Lots   [][6]int
@@ -1133,6 +1261,14 @@ var cityBlocks = func() map[[2]int][][4]int {
 	}
 	if err = json.Unmarshal(raw, &data); err != nil {
 		panic(err)
+	}
+	initRoad(data.Drive)
+	for i, l := range data.Pads {
+		a := float64(l[2]) * math.Pi / 180
+		indexLane(surface{float64(l[0]), float64(l[1]), math.Cos(a), math.Sin(a), float64(l[3]) - .6, float64(l[4]) - .6, true})
+		if i >= 2 {
+			pumps = append(pumps, roadPoint{float64(l[0]), float64(l[1]), 0})
+		}
 	}
 	for _, r := range data.Roads {
 		for j := 4; j < len(r); j += 2 {
@@ -1274,6 +1410,7 @@ func rankingAPI(w http.ResponseWriter, r *http.Request) {
 	track := r.URL.Query().Get("map")
 	lock.Lock()
 	_, ok := layouts[track]
+	ok = ok || track == sprintID
 	lock.Unlock()
 	if !ok {
 		w.WriteHeader(404)

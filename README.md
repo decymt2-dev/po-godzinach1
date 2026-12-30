@@ -1,4 +1,4 @@
-# Po godzinach 0.9
+# Po godzinach 1.0
 
 [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/decymt2-dev/po-godzinach1)
 
@@ -44,3 +44,13 @@ Tuning zapisuje się w przeglądarce dla każdego modelu i jest widoczny w pokoj
 Na mapie Marki turkusowa linia prowadzi od ALDI przez Ząbki do Zabranieckiej. Dotknięcie radaru otwiera plan miasta, kolejne pokazuje całą drogę. Za Markami od razu widać całą trasę. Pozostały dystans jest liczony wzdłuż zaznaczonej drogi. Meta jest umowna, a nowa zabudowa dekoracyjna. Geometria ulic pochodzi z OpenStreetMap (ODbL), poza Markami wczytany jest tylko wybrany korytarz przejazdu. Gra nie służy do nawigacji drogowej.
 
 TestDriveToWarsaw sprawdza tor środka auta na całej trasie co najwyżej metr. Dodatkowe detale nadwozi otrzymały Auris, Passat B6, Leon I, BMW E36 i Audi A4 B6.
+
+## 1.0 – Do pracy
+
+Wsiądź na parkingu przy ALDI i jedź turkusową linią. Stoper włącza się na Szpitalnej, gdy przekroczysz pierwszy punkt około 70 m od początku linii. Dalej serwer sprawdza punkty co 180 m. Wysiadanie przerywa próbę. Ostatni zakręt prowadzi do bramy po lewej stronie ulicy i na parking przy Zabranieckiej 37. Układ placu jest przybliżony. Żółte kwadraty oznaczają dwie fikcyjne stacje. Zatrzymaj się na turkusowym polu, aby uzupełnić paliwo. Po wyczerpaniu paliwa silnik traci moc.
+
+Wybór pogody dotyczy własnego auta przy dołączaniu. Deszcz obniża przyczepność. Ten sam pokój i ranking obejmują obie pogody. Widok kierowcy jest dostępny w WebGL. Dźwięki są generowane lokalnie po kliknięciu przycisku w aucie.
+
+64 samochody ruchu ulicznego jadą po ustalonych torach na podstawie zegara serwera. Ich pozycje są obliczane po obu stronach, a graczom wyświetlają się tylko pojazdy do 155 m. Uproszczone kolizje spowalniają gracza. Ruch nie interpretuje sygnalizacji ani pierwszeństwa.
+
+Czasy dla sprint37 są zapisywane tym samym serwerowym mechanizmem co drift, z wartością 100000000 minus czas w milisekundach, by większa wartość zawsze oznaczała lepszy wynik. W interfejsie widać minuty, sekundy i milisekundy.

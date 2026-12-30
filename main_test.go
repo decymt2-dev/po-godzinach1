@@ -318,3 +318,37 @@ func TestDriveToWarsaw(t *testing.T) {
 	}
 	t.Logf("route %.0f m", length)
 }
+
+func TestSprint37(t *testing.T) {
+	old := pending
+	defer func() { pending = old }()
+	pending = map[[2]string]record{}
+	p := &Player{Name: "Trial"}
+	c := &Car{Z: 22}
+	start := time.Unix(7000, 0)
+	sprint(p, c, start)
+	end := checkpoints[len(checkpoints)-1]
+	c.X, c.Z = end.x, end.z
+	sprint(p, c, start.Add(time.Minute))
+	if p.Laps > 0 {
+		t.Fatal("skipped all gates")
+	}
+	for i, g := range checkpoints {
+		c.X, c.Z = g.x, g.z
+		sprint(p, c, start.Add(time.Duration(i)*8*time.Second))
+	}
+	if p.Laps != 1 || pending[[2]string{sprintID, "trial"}].Points != raceScale-int(p.Best*1000) {
+		t.Fatal(p)
+	}
+	c.X, c.Z = pumps[0].x, pumps[0].z
+	roadDrive(c, p, 10000)
+	if c.Fuel <= 0 {
+		t.Fatal("no fuel")
+	}
+	for i := 0; i < 64; i++ {
+		x, z := trafficAt(i, 100000)
+		if math.IsNaN(x + z) {
+			t.Fatal(i)
+		}
+	}
+}

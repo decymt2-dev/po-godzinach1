@@ -275,7 +275,7 @@ onkeyup=e=>keys.delete(e.code);onblur=()=>{keys.clear();action=''}
 let held=k=>+keys.has('Key'+k)
 async function poll(){
 let K=inputState()
-let body=JSON.stringify({...mods(),Model:+model.value,Paint:paintInput.value,Night:evening,Map:selected,Token:token,Name:$('#nick').value,K,Action:action||signals.shift(),Yaw:yaw});action=''
+let body=JSON.stringify({...mods(),Model:+model.value,Paint:paintInput.value,Night:evening,Rain:wet,Map:selected,Token:token,Name:$('#nick').value,K,Action:action||signals.shift(),Yaw:yaw});action=''
 try{
 let sent=performance.now();let r=await fetch('state',{method:'POST',headers:{'X-Game':'1'},body,signal:AbortSignal.timeout(2500)})
 if(!r.ok)throw Error(r.status===429?'Parking pełny':'Brak połączenia')
@@ -291,7 +291,7 @@ for(let [key,o] of avatars)if(!players.some(p=>p.ID===key)){o.label.remove();sce
 for(let p of players)if(!avatars.has(p.ID)){let o=person(p.ID);wheelBatch(o);for(let l of o.limbs)wheelBatch(l,x=>x===o.finger);o.position.set(p.X,0,p.Z);o.label=putLabel();avatars.set(p.ID,o)}
 let c=cars[mode],h=$('#hint'),near=cars.map((q,i)=>[Math.hypot(me.X-q.X,me.Z-q.Z),i]).filter(([d,i])=>d<3.7&&!cars[i].Driver).sort((a,b)=>a[0]-b[0])[0]
 if(c){lastHeading=c.A;for(let [n,val] of [['lights',c.Lights],['hazard',c.Hazard]]){let b=$('#'+n);if(b.getAttribute('aria-pressed')!==String(val))b.setAttribute('aria-pressed',String(val))}}
-raceDisplay(c)
+raceDisplay(c);soundDrive(c);document.getElementById("shower").hidden=!wet
 let hud='<b>'+players.length+' / 10 ONLINE</b>　'+me.HP+' HP　'+me.Hits+' KO<br>'+(c?names[c.Model]+'　'+Math.round(Math.hypot(c.Vx,c.Vz)*3.6)+' km/h<br>':'')+'DRIFT　'+Math.floor(me.Score)+' pkt'+stats
 if(hud!==prevHud){$('#info').innerHTML=hud;prevHud=hud}
 h.textContent=me.Down>0?'Powrót za '+Math.ceil(me.Down):c?(c.Air?'LOT · '+c.Y.toFixed(1)+' m':c.Drift?'DRIFT +':locked?'AUTO GAZ':''):near?names[cars[near[1]].Model]:'';h.hidden=!h.textContent
@@ -384,7 +384,7 @@ if(driving){
 let d=driving?(camera.aspect<.8?9.2:7.5):4.6
 camera.position.set(pos.x-d*Math.sin(angle),driving?3.65+pos.y*.86:2.52,pos.z+d*Math.cos(angle))
 camera.lookAt(pos.x+Math.sin(angle)*2,driving?1.02+pos.y*.83:.95,pos.z-2*Math.cos(angle))
-camera.updateMatrixWorld();if(city)city.update(pos,angle,t)
+insideView(pos,target,cars[mode]);camera.updateMatrixWorld();if(city)city.update(pos,angle,t)
 for(let p of players){let o=avatars.get(p.ID),l=o.label,q=(p.Car>=0?autos[p.Car]:o).position.clone();q.y+=2.02;q.project(camera);if(p.ID===id){l.hidden=true;continue}l.hidden=q.z>1||q.z<0||Math.abs(q.x)>1;let caption=(p.Name||'Gracz')+' · '+(p.Car>=0?Math.floor(p.Score)+' pkt':p.HP+' HP');if(!l.hidden&&l.textContent!==caption)l.textContent=caption;if(l.hidden)continue;l.style.left=(q.x+1)*50+'%';l.style.top=(1-q.y)*50+'%'}
 }
 renderer.render(scene,camera)}
