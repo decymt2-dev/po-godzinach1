@@ -4,13 +4,30 @@ function startCity(data){
  yard.visible=false
  const W=160,tiles=new Map(),radar=$('#radar'),ctx=radar.getContext('2d'),street=$('#street')
  const special=['Szpitalna','Telimeny','Fabryczna','Małachowskiego','al. Piłsudskiego']
- let large=false,lastDraw=-1,oldKey='',near=[],lamps=[]
+ let zoom=0,large=false,lastDraw=-1,oldKey='',near=[],lamps=[]
  $('#cityNav').hidden=false
- radar.onclick=()=>{large=!large;radar.classList.toggle('large',large);radar.width=radar.height=large?620:230;lastDraw=-1}
+ radar.onclick=()=>{zoom=large&&zoom===1&&street.dataset.south==="1"?0:(zoom+1)%3;large=zoom!==0;radar.classList.toggle('large',large);radar.width=radar.height=large?620:230;lastDraw=-1}
  function line(g,r){
   g.beginPath();g.moveTo(r[2],r[3])
   for(let n=4;n<r.length;n+=2)g.lineTo(r[n],r[n+1])
   g.stroke()
+ }
+ const trip=data.drive,finish=trip.slice(-2),left=[]
+ let length=0
+ for(let j=trip.length-2;j>=2;j-=2){
+  if(j+2<trip.length)length+=Math.hypot(trip[j]-trip[j+2],trip[j+1]-trip[j+3])
+  left[j]=length
+ }
+ function distance(x,z){
+  let nearest=Infinity,remaining=0
+  for(let j=4;j<trip.length;j+=2){
+   let u=trip[j-2],v=trip[j-1],dx=trip[j]-u,dz=trip[j+1]-v
+   let f=Math.max(0,Math.min(1,((x-u)*dx+(z-v)*dz)/(dx*dx+dz*dz||1)))
+   let d=(u+dx*f-x)**2+(v+dz*f-z)**2
+   if(d<nearest){nearest=d;remaining=left[j]+(1-f)*(left[j-2]-left[j])}
+  }
+  if(nearest>225)return ''
+  return remaining<14?' · META':' · '+(remaining/1000).toFixed(1).replace('.',',')+' km'
  }
  function nearest(x,z,roads){
   let best=Infinity,title='',a=0
@@ -153,6 +170,11 @@ function startCity(data){
     for(let b=1.8;b<h;b+=3)box(grouping,evening?0xf4cb84:0x51677b,u,b,v,r*2+.05,.95,r*2+.05)
    }
    const inside=(u,v)=>Math.floor(u/W)===i&&Math.floor(v/W)===j
+   if(inside(...finish)){
+    let goal=group(grouping,finish[0],0,finish[1]);goal.rotation.y=-pi/2
+    for(let side of [-1,1])box(goal,white,side*5,2.7,0,.24,5.4,.24)
+    sign(goal,'META','#132735','#22ebe2',0,5.36,0,10.4,1.68)
+   }
    for(let l of lots)if(inside(l.x,l.z))retail(grouping,l)
    for(let e of edges)if(inside(e[0],e[1]))avenue(grouping,...e)
    batch(grouping)
@@ -196,20 +218,30 @@ function startCity(data){
    return Math.abs(dx*c+dz*s)<=l.w&&Math.abs(dz*c-dx*s)<=l.h
   })
   let streetName=lot?'Parking '+brands[lot.k]:nearest(x,z,near).title||'Marki'
+  if(z>1450&&streetName==='Marki')streetName=z<3000?'Ząbki':'Warszawa'
+  streetName+=distance(x,z)
   if(street.textContent!==streetName)street.textContent=streetName
-  let size=radar.width,s=large?size/4290:size/340
-  ctx.fillStyle='#102236';ctx.fillRect(0,0,size,size);ctx.save();ctx.translate(size/2,size/2);ctx.scale(s,s);ctx.translate(large?-770:-x,large?570:-z)
+  street.dataset.south=z>1470?"1":"0"
+  let size=radar.width,full=zoom===2||(large&&z>1470),s=full?size/9400:large?size/4290:size/340
+  ctx.fillStyle='#102236';ctx.fillRect(0,0,size,size);ctx.save();ctx.translate(size/2,size/2);ctx.scale(s,s);ctx.translate(full?0:large?-770:-x,full?-1600:large?570:-z)
   for(let r of large?data.roads:near){
    let main=special.includes(data.names[r[0]])
    ctx.strokeStyle=main?'#fcba53':'#71859a';ctx.lineWidth=large?(main?19:7):r[1]+1;line(ctx,r)
   }
+  ctx.strokeStyle='#22ebe2';ctx.lineWidth=large?4/s:4;ctx.lineJoin='round';line(ctx,trip)
+  ctx.fillStyle='#ff4870';ctx.beginPath();ctx.arc(...finish,7/s,0,2*pi);ctx.fill()
   for(let {x:u,z:v,a,w,h} of lots){
    ctx.save();ctx.translate(u,v);ctx.rotate(a);ctx.fillStyle='#43d7f0'
    if(large)ctx.fillRect(-22,-22,44,44)
    else ctx.fillRect(-w,-h,w*2,h*2)
    ctx.restore()
   }
-  if(large){
+  if(full){
+   ctx.font='bold 216px Arial';ctx.lineWidth=52;ctx.strokeStyle='#102236';ctx.fillStyle='white'
+   for(let [n,u,v] of [['Marki • ALDI',-1760,90],['Ząbki',1770,2440],['Janowiecka',356,3900],['Rzeczna',-2820,5240],['Zabraniecka',-380,5790]]){
+    ctx.strokeText(n,u,v);ctx.fillText(n,u,v)
+   }
+  }else if(large){
    ctx.font='bold 105px Arial';ctx.lineWidth=18;ctx.strokeStyle='#102236';ctx.fillStyle='#fff'
    for(let [n,u,v] of [['ALDI',-292,91],['Lidl',1290,-2470],['Biedronka',575,-542],['Netto',1450,-398],['Szpitalna',473,782],['Telimeny',350,199],['Fabryczna',976,-845],['Małachowskiego',100,-2530],['al. Piłsudskiego',-715,-1530]]){
     ctx.strokeText(n,u,v);ctx.fillText(n,u,v)
@@ -221,7 +253,7 @@ function startCity(data){
   ctx.translate(x,z);ctx.rotate(heading);ctx.scale(1/s,1/s);ctx.fillStyle='#bcff36';ctx.beginPath();ctx.moveTo(0,-14);ctx.lineTo(10,10);ctx.lineTo(0,6);ctx.lineTo(-10,10);ctx.fill();ctx.restore()
  }
  function flat(g){
-  g.fillStyle=evening?'#21372e':'#58764d';g.fillRect(-600,-2900,3000,4700)
+  g.fillStyle=evening?'#21372e':'#58764d';g.fillRect(-2100,-2900,4500,9100)
   paving(g,near)
   for(let {x,z,a,w,h,b,k} of lots){
    g.save();g.translate(x,z);g.rotate(a);let r=Math.min(w,32)

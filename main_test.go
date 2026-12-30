@@ -209,7 +209,7 @@ func TestHandbrake(t *testing.T) {
 }
 func TestCityTune(t *testing.T) {
 	m := room(layouts["marki"])
-	if m.boundX(1188) != 1188 || m.boundZ(-2459) != -2459 || m.boundZ(3000) != 1470 {
+	if m.boundX(1188) != 1188 || m.boundZ(-2459) != -2459 || m.boundZ(6000) != 5900 {
 		t.Fatal("city bounds")
 	}
 	x, z, vx, vz := 23.1, 24., 5., 0.
@@ -287,4 +287,34 @@ func TestMarkiCurb(t *testing.T) {
 	if c.X >= 253 || math.Hypot(c.Vx, c.Vz) >= math.Hypot(8, 3) || math.Hypot(c.Vx, c.Vz) < 1 {
 		t.Fatal("edge slide", c)
 	}
+}
+
+func TestDriveToWarsaw(t *testing.T) {
+	raw, _ := files.ReadFile("www/marki.json")
+	var data struct{ Drive []int }
+	if err := json.Unmarshal(raw, &data); err != nil || len(data.Drive) < 20 {
+		t.Fatal("missing route")
+	}
+	r := data.Drive
+	length := 0.
+	m := room(layouts["marki"])
+	for j := 4; j < len(r); j += 2 {
+		x, z := float64(r[j-2]), float64(r[j-1])
+		dx, dz := float64(r[j])-x, float64(r[j+1])-z
+		n := math.Ceil(math.Hypot(dx, dz))
+		length += math.Hypot(dx, dz)
+		for i := 1.; i <= n; i++ {
+			u, v := x+i/n*dx, z+i/n*dz
+			c := Car{X: u, Z: v}
+			cityHit(&c.X, &c.Z, 1.3, nil, nil)
+			curb(&c, x, z)
+			if math.Hypot(m.boundX(c.X)-u, m.boundZ(c.Z)-v) > .01 {
+				t.Fatalf("blocked %.1f %.1f -> %.1f %.1f", u, v, c.X, c.Z)
+			}
+		}
+	}
+	if length < 8900 || r[len(r)-1] < 5600 {
+		t.Fatal(length)
+	}
+	t.Logf("route %.0f m", length)
 }

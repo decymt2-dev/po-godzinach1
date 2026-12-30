@@ -183,13 +183,15 @@ function makeCar(i,hex=hexColor(i),style=0,drop=0,wing=false){
  for(let s of [-1,1]){
   let y=lampY[i],w=specs[i][1]
   const x=[.387,.364,.396,.44,.385,.48,.393,.278,.303][i]
-  rod(o,o.stop,[s*(x+.066),y-.049,L+.031],[s*(w*.82),y-.025,L+.031],.014)
+  if(i===5||i===6||i===4)rod(o,o.stop,[s*(i===5?.49:.45),y-.055,L+.081],[s*.707,y-.047,L+.081],.014)
+  else rod(o,o.stop,[s*(x+.066),y-.049,L+.031],[s*(w*.82),y-.025,L+.031],.014)
   if(i<2){for(let x of i?[.519,.646]:[.465,.558,.652])cyl(o.light,ice,s*x,.659,-L-.064,i?.038:.031,.01,12).rotation.x=pi/2}
-  else if([2,4,5,6].includes(i))for(let f of [.433,.621])cyl(o.light,ice,s*f,.673,-L-.063,.062,.015,16).rotation.x=pi/2
+  else if([2,4,5,6].includes(i))for(let f of [.433,.621])cyl(o.light,ice,s*f,.673,-L-(i===5||i===6?.105:.063),.052,.015,16).rotation.x=pi/2
   else box(o.light,ice,s*.56,.682,-L-.058,.368,.045,.02).rotation.z=s*.15
-  rod(o.light,ruby,[s*x,y+.032,L+.032],[s*w*.84,y+.094,L+.032],.012)
-  rod(o.flash,amber,[s*w*.709,y+.016,L+.034],[s*w*.84,y+.027,L+.034],.02)
-  box(o.flash,amber,s*.719,.654,-L-.076,.076,.041,.013)
+  if(i===5||i===6||i===4)rod(o.light,ruby,[s*.481,y-.01,L+.082],[s*.71,y-.011,L+.082],.011)
+  else rod(o.light,ruby,[s*x,y+.032,L+.032],[s*w*.84,y+.094,L+.032],.012)
+  rod(o.flash,amber,[s*w*.709,y+.016,L+([4,5,6].includes(i)?.084:.034)],[s*w*.84,y+.027,L+([4,5,6].includes(i)?.084:.034)],.02)
+  box(o.flash,amber,s*.719,.654,-L-([4,5,6].includes(i)?.093:.076),.076,.041,.013)
  }
  batch(o.light);batch(o.flash)
  let hatch=i===1||i>=6

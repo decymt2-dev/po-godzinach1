@@ -593,7 +593,7 @@ var rooms = map[string]*Room{}
 var order = []string{"marki", "dusk", "parking", "jump", "rings", "dock", "slalom", "eight", "port", "open"}
 
 func presets() map[string]Track {
-	out := map[string]Track{"marki": {"marki", "Marki • ALDI i okolice", [][3]int{}}}
+	out := map[string]Track{"marki": {"marki", "Marki • Ząbki • Zabraniecka", [][3]int{}}}
 	for i, name := range []string{"Parking • Klasyk", "Slalom • Sprint", "Ósemka • Drift", "Port • Labirynt", "Pusta płyta", "Lotnisko • Skoki", "Rondo • Czasówka", "Terminal • Kontenery", "Bulwary • Wieczór"} {
 		id := []string{"parking", "slalom", "eight", "port", "open", "jump", "rings", "dock", "dusk"}[i]
 		t := Track{id, name, [][3]int{}}
@@ -1048,13 +1048,13 @@ func (m *Room) timeLap(p *Player, c *Car, x, z float64, now time.Time) {
 // Marki uses a metre grid, with the origin beside the supermarket.
 func (m *Room) boundX(x float64) float64 {
 	if m.track.ID == "marki" {
-		return math.Max(-315, math.Min(1870, x))
+		return math.Max(-1700, math.Min(1870, x))
 	}
 	return capv(x, 98)
 }
 func (m *Room) boundZ(z float64) float64 {
 	if m.track.ID == "marki" {
-		return math.Max(-2610, math.Min(1470, z))
+		return math.Max(-2610, math.Min(5900, z))
 	}
 	return capv(z, 78)
 }

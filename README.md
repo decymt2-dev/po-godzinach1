@@ -1,4 +1,4 @@
-# Po godzinach 0.8
+# Po godzinach 0.9
 
 [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/decymt2-dev/po-godzinach1)
 
@@ -38,3 +38,9 @@ Tuning zapisuje się w przeglądarce dla każdego modelu i jest widoczny w pokoj
 - Drogi i parkingi korzystają ze wspólnych danych dla serwera i klienta. Serwer ogranicza położenie środka samochodu, zostawiając ruch wzdłuż krawędzi. Piesi mogą zejść z drogi.
 - ALDI, Biedronka, Netto i Lidl mają osobne fasady i oznaczenia na dużej mapie. Na Telimeny pojawiły się m.in. drzewa, latarnie, przejścia i połączenie z Romantyczną.
 - Układ ulic i lokalizacje sklepów na podstawie © OpenStreetMap contributors (ODbL 1.0). Budynki, place, wjazdy i detale ulic są uproszczone na potrzeby gry. Plik www/marki.json zawiera pola lots w kolejności [x, z, kąt w stopniach, półszerokość, połowa długości, głębokość sklepu].
+
+## 0.9 – dojazd do Warszawy
+
+Na mapie Marki turkusowa linia prowadzi od ALDI przez Ząbki do Zabranieckiej. Dotknięcie radaru otwiera plan miasta, kolejne pokazuje całą drogę. Za Markami od razu widać całą trasę. Pozostały dystans jest liczony wzdłuż zaznaczonej drogi. Meta jest umowna, a nowa zabudowa dekoracyjna. Geometria ulic pochodzi z OpenStreetMap (ODbL), poza Markami wczytany jest tylko wybrany korytarz przejazdu. Gra nie służy do nawigacji drogowej.
+
+TestDriveToWarsaw sprawdza tor środka auta na całej trasie co najwyżej metr. Dodatkowe detale nadwozi otrzymały Auris, Passat B6, Leon I, BMW E36 i Audi A4 B6.
